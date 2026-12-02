@@ -1,8 +1,8 @@
+use crate::core::obsidian::obsidian_file;
+use crate::errors::ObiError;
 use std::io::{Read, stdin};
 use std::ops::RangeInclusive;
 use xxhash_rust::xxh3::xxh3_128;
-use crate::commands::obsidian::obsidian_file;
-use crate::errors::ObiError;
 
 pub fn read_stdin_content() -> Result<String, ObiError> {
   let mut buf = String::new();
@@ -29,7 +29,6 @@ pub fn read_stdin_content() -> Result<String, ObiError> {
 }
 
 pub fn parse_line_range(l: &String) -> Option<RangeInclusive<usize>> {
-
   // Split on '-' (or ',' if you want standard sed syntax)
   if let Some((start_str, end_str)) = l.split_once('-') {
     let start = start_str.trim().parse::<usize>().ok()?.saturating_sub(1);
@@ -47,8 +46,8 @@ pub fn hash_content(text: &String) -> String {
 }
 
 pub fn get_target_path(path: Option<String>) -> Result<String, ObiError> {
- match path {
+  match path {
     Some(p) => Ok(p),
-    None => Ok(obsidian_file()?.path)
- }
+    None => Ok(obsidian_file()?.path),
+  }
 }

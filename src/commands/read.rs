@@ -2,16 +2,22 @@ use std::ops::RangeInclusive;
 
 use clap::{ArgAction, Args, Parser};
 
-use crate::{Runnable, commands::{obsidian::obsidian_read, replace::NoteArgs}, errors::ObiError, formatting::{SuccessReadOutput, Format, FormatType}, util::{get_target_path, hash_content, parse_line_range}};
+use crate::{
+  cli::Runnable,
+  commands::replace::NoteArgs,
+  core::obsidian::obsidian_read,
+  errors::ObiError,
+  util::{get_target_path, hash_content, parse_line_range},
+  utils::formatting::{Format, FormatType, SuccessReadOutput},
+};
 
 #[derive(Parser, Debug)]
 #[command(
   about = "Print a note, or part of one",
   disable_help_flag = true,
-  disable_version_flag = true,
+  disable_version_flag = true
 )]
 pub struct ReadCommand {
-
   #[command(flatten)]
   note: NoteArgs,
 
@@ -57,9 +63,8 @@ struct PartArgs {
 struct MatchingArgs {
   /// Nth section when >1 headings
   #[arg(long, default_value_t = 1, value_name = "N")]
-  occurrence: usize
+  occurrence: usize,
 }
-
 
 // #[derive(Args, Debug)]
 // #[group(multiple = false)]
@@ -76,6 +81,7 @@ struct MatchingArgs {
 
 impl Runnable for ReadCommand {
   fn run(self) -> Result<(), ObiError> {
+    //
 
     // Fetch content
     let raw_output = obsidian_read(self.note.name.as_ref(), self.note.path.as_ref())?;
@@ -83,25 +89,27 @@ impl Runnable for ReadCommand {
 
     // part args
     if let Some(heading) = self.part.heading {
-      let section = extract_section(&raw_output, &heading, self.matching.occurrence)
-        .unwrap_or("".into());
+      let section =
+        extract_section(&raw_output, &heading, self.matching.occurrence).unwrap_or("".into());
       output = section;
     } else if let Some(line) = self.part.line {
       // Calculate line range for `line` arg
       if let Some(lr) = parse_line_range(&line) {
         let total_lines = raw_output.lines().count();
         if *lr.end() >= total_lines {
-          return Err(ObiError::LineOutOfRange { 
-            start: *lr.start() + 1, 
-            end: *lr.end() + 1, 
-            total: total_lines
-          })
+          return Err(ObiError::LineOutOfRange {
+            start: *lr.start() + 1,
+            end: *lr.end() + 1,
+            total: total_lines,
+          });
         }
 
         output = get_line_slice(&raw_output, lr);
-
       } else {
-        return Err(ObiError::InvalidLine { input: line, reason: " line or line range could not be parsed".into() })
+        return Err(ObiError::InvalidLine {
+          input: line,
+          reason: " line or line range could not be parsed".into(),
+        });
       }
     } else {
       output = raw_output.clone();
@@ -112,7 +120,7 @@ impl Runnable for ReadCommand {
     //   Some(FormatType::Json) => println!("{:}", add_line_numbers(&output)),
     //   _ => println!("{:}", output),
     // }
-    
+
     if let Some(f) = self.format {
       // Get some additional info for formatting
       let target_path = get_target_path(self.note.path)?;
@@ -125,7 +133,7 @@ impl Runnable for ReadCommand {
         output.lines().count(),
         Some(raw_output.lines().count()),
         None,
-        None
+        None,
       );
 
       if let Some(output_formatted) = read_output.format_to(f) {
@@ -146,7 +154,6 @@ impl Runnable for ReadCommand {
 }
 
 pub fn extract_section(content: &String, heading: &String, nth: usize) -> Option<String> {
-
   let mut capturing = false;
   let mut result = Vec::new();
   let mut target_level = 0;
@@ -184,12 +191,12 @@ pub fn extract_section(content: &String, heading: &String, nth: usize) -> Option
 }
 
 fn get_line_slice(text: &str, range: RangeInclusive<usize>) -> String {
-
   let start = *range.start();
   let end = *range.end();
   let count = end.saturating_sub(start) + 1;
 
-  text.lines()
+  text
+    .lines()
     .skip(start)
     .take(count)
     .collect::<Vec<_>>()
@@ -197,11 +204,7 @@ fn get_line_slice(text: &str, range: RangeInclusive<usize>) -> String {
 }
 
 pub fn new_line_type(text: &str) -> &str {
-  return if text.contains("\r\n") {
-    "\r\n"
-  } else {
-    "\n"
-  };
+  return if text.contains("\r\n") { "\r\n" } else { "\n" };
 }
 
 pub fn add_line_numbers(input: &str) -> String {

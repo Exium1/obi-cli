@@ -1,5 +1,6 @@
 use std::{
   io::{Write, stderr, stdout},
+  path::{Path, PathBuf},
   process::{Command, Output},
 };
 
@@ -192,4 +193,67 @@ pub fn obsidian_file() -> Result<NoteMeta, ObiError> {
   let output = obsidian(args, false)?;
 
   parse_obsidian(&String::from_utf8_lossy(&output.stdout))
+}
+
+#[derive(Debug)]
+pub struct VaultMeta {
+  pub name: String,
+  pub path: PathBuf,
+  pub files: u64,
+  pub folders: u64,
+  pub size: u64,
+}
+
+pub fn obsidian_vault() -> Result<VaultMeta, ObiError> {
+  let args = vec!["vault".to_owned()];
+  let output_raw = obsidian(args, false)?;
+  let output = &String::from_utf8_lossy(&output_raw.stdout);
+
+  let mut name: Option<String> = None;
+  let mut path: Option<PathBuf> = None;
+  let mut files: Option<u64> = None;
+  let mut folders: Option<u64> = None;
+  let mut size: Option<u64> = None;
+
+  if output.starts_with("The CLI is unable to find Obsidian.") {
+    return Err(ObiError::ObsidianNoActiveFile());
+  }
+
+  for line in output.lines() {
+    let Some((key, val)) = line.trim().split_once(char::is_whitespace) else {
+      continue;
+    };
+    let val = val.trim_start();
+
+    match key {
+      "name" => name = Some(val.to_owned()),
+      "path" => path = Some(PathBuf::from(val.to_owned())),
+      "files" => files = val.parse().ok(),
+      "folders" => folders = val.parse().ok(),
+      "size" => size = val.parse().ok(),
+      _ => {}
+    }
+  }
+
+  let err = || ObiError::ObsidianMismatch("missing or invalid field".into());
+
+  Ok(VaultMeta {
+    name: name.ok_or_else(err)?,
+    path: path.ok_or_else(err)?,
+    files: files.ok_or_else(err)?,
+    folders: folders.ok_or_else(err)?,
+    size: size.ok_or_else(err)?,
+  })
+}
+
+pub fn obsidian_open(newtab: bool) -> Result<(), ObiError> {
+  let mut args = vec!["open".to_owned()];
+
+  if newtab {
+    args.push(format!("newtab"));
+  }
+
+  let _ = obsidian(args, false)?;
+
+  Ok(())
 }
