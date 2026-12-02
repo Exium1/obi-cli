@@ -1,6 +1,6 @@
 use std::ops::RangeInclusive;
 
-use clap::{ArgAction, Args, Parser, ValueEnum, ValueHint::Unknown};
+use clap::ValueEnum;
 use derive_new::new;
 use serde::Serialize;
 use serde_with::skip_serializing_none;
@@ -49,20 +49,6 @@ pub struct SuccessWriteOutput {
   lines: Option<LinesOutput>,
   dry_run: bool,
   diff: String,
-}
-
-#[derive(Debug, Serialize)]
-
-pub struct Matches {
-  matches: Vec<String>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct ErrorOutput {
-  status: String,
-  code: usize,
-  error: String,
-  matches: Option<Matches>,
 }
 
 #[derive(ValueEnum, Clone, Debug)]

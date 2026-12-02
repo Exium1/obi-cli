@@ -1,6 +1,6 @@
 use std::{
   io::{Write, stderr, stdout},
-  path::{Path, PathBuf},
+  path::PathBuf,
   process::{Command, Output},
 };
 

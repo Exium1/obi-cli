@@ -1,16 +1,16 @@
 use clap::{ArgAction, ArgGroup, Args, Parser};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use similar::TextDiff;
 use std::{convert::Infallible, str::FromStr};
 
 use crate::{
   cli::Runnable,
-  core::obsidian::{obsidian_create, obsidian_file, obsidian_open, obsidian_read, obsidian_vault},
+  core::obsidian::{obsidian_file, obsidian_open, obsidian_vault},
   errors::ObiError,
   util::{hash_content, read_stdin_content},
   utils::{
     file::{read, write},
-    formatting::{Format, FormatType, LinesOutput, SuccessWriteOutput},
+    formatting::{Format, FormatType, SuccessWriteOutput},
   },
 };
 
@@ -155,19 +155,6 @@ struct OutputArgs {
 struct JSONInput {
   old: String,
   new: String,
-}
-
-#[derive(Debug, Serialize)]
-struct JSONOutputLines {
-  before: usize,
-  after: usize,
-}
-
-#[derive(Debug, Serialize)]
-struct JSONOutput {
-  path: String,
-  hash: String,
-  lines: JSONOutputLines,
 }
 
 impl Runnable for ReplaceCommand {
