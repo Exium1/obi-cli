@@ -130,7 +130,7 @@ impl Runnable for ReadCommand {
         target_path,
         hash,
         output.clone(),
-        output.lines().count(),
+        0..=output.lines().count(),
         Some(raw_output.lines().count()),
         None,
         None,

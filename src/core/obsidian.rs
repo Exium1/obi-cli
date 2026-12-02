@@ -246,8 +246,8 @@ pub fn obsidian_vault() -> Result<VaultMeta, ObiError> {
   })
 }
 
-pub fn obsidian_open(newtab: bool) -> Result<(), ObiError> {
-  let mut args = vec!["open".to_owned()];
+pub fn obsidian_open(newtab: bool, path: &String) -> Result<(), ObiError> {
+  let mut args = vec!["open".to_owned(), format!("path={path}")];
 
   if newtab {
     args.push(format!("newtab"));

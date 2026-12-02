@@ -1,4 +1,4 @@
-use clap::{ArgAction, ArgGroup, Args, Parser};
+use clap::{ArgAction, ArgGroup, Args, Parser, ValueEnum};
 use serde::Deserialize;
 use similar::TextDiff;
 use std::{convert::Infallible, str::FromStr};
@@ -32,14 +32,15 @@ impl FromStr for InputValue {
   }
 }
 
+#[derive(ValueEnum, Clone, Debug, PartialEq, Eq)]
+enum OpenType {
+  New,
+  Current,
+}
+
 #[derive(Parser, Debug)]
 #[command(
   about = "Replace text in a note",
-  group(
-    ArgGroup::new("open_location")
-      .required(false)
-      .args(["open", "new_tab"]),
-  ),
   group(
     ArgGroup::new("matching")
       .required(false)
@@ -142,13 +143,14 @@ struct SafetyArgs {
 #[derive(Args, Debug)]
 #[command(next_help_heading = "Output")]
 struct OutputArgs {
-  /// Open this note after replacing
-  #[arg(long)]
-  open: bool,
-
-  /// Open this note in a new tab after replacing
-  #[arg(long = "newtab")]
-  new_tab: bool,
+  /// Open this note after replacing [default: current]
+  #[arg(
+    long,
+    num_args = 0..=1,
+    value_name = "T",
+    default_missing_value = "current"
+  )]
+  open: Option<OpenType>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -231,11 +233,16 @@ impl Runnable for ReplaceCommand {
       self.matching.occurrence,
       self.matching.all,
     )?;
+    let hash_new = hash_content(&updated_content);
 
     // If dry run, format output
     if !self.safety.dry_run {
       // Write
       write(&path_absolute, &updated_content)?;
+      let verify_write = read(&path_absolute)?;
+      if hash_new != hash_content(&verify_write) {
+        return Err(ObiError::ContentHashUnexpected(hash_new));
+      }
     }
 
     // Create diff only if it will be displayed.
@@ -250,10 +257,9 @@ impl Runnable for ReplaceCommand {
       if let Some(f) = self.format {
         let write_output = SuccessWriteOutput::new(
           "ok".to_string(),
-          path_relative,
-          hash_content(&updated_content),
+          path_relative.clone(),
+          hash_new,
           "replace".to_string(),
-          None,
           self.safety.dry_run,
           diff_output,
         );
@@ -269,7 +275,9 @@ impl Runnable for ReplaceCommand {
     }
 
     // Open in tab or newtab if applicable
-    obsidian_open(self.output.new_tab)?;
+    if let Some(open_type) = self.output.open {
+      obsidian_open(open_type.eq(&OpenType::New), &path_relative)?;
+    }
 
     Ok(())
   }

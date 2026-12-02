@@ -27,17 +27,10 @@ pub struct SuccessReadOutput {
   path: String,
   hash: String,
   content: String,
-  lines: usize,
+  lines: RangeInclusive<usize>,
   total_lines: Option<usize>,
   range: Option<RangeInclusive<usize>>,
   outline: Option<OutlineOutput>,
-}
-
-#[derive(Debug, Serialize, new)]
-
-pub struct LinesOutput {
-  before: RangeInclusive<usize>,
-  after: RangeInclusive<usize>,
 }
 
 #[derive(Debug, Serialize, new)]
@@ -46,7 +39,6 @@ pub struct SuccessWriteOutput {
   path: String,
   hash: String,
   command: String,
-  lines: Option<LinesOutput>,
   dry_run: bool,
   diff: String,
 }
