@@ -291,12 +291,21 @@ fn replace_content(
   all: bool,
 ) -> Result<String, ObiError> {
   let mut result = original.to_string();
+  let count = result.matches(old).count();
+  let ambiguous_error = ObiError::AnchorAmbiguous {
+    anchor: old.into(),
+    count: count,
+  };
 
   if let Some(n) = occurrence {
     if let Some(nth) = n.checked_sub(1) {
       if let Some((idx, matched)) = result.match_indices(old).nth(nth) {
         result.replace_range(idx..idx + matched.len(), new);
+      } else {
+        return Err(ambiguous_error);
       }
+    } else {
+      return Err(ambiguous_error);
     }
   } else if all {
     result = result.replace(old, new);
@@ -304,10 +313,7 @@ fn replace_content(
     let count = result.matches(old).count();
 
     if count > 1 {
-      return Err(ObiError::AnchorAmbiguous {
-        anchor: old.into(),
-        count,
-      });
+      return Err(ambiguous_error);
     }
 
     result = result.replacen(old, new, 1);
