@@ -188,10 +188,18 @@ fn parse_obsidian(output: &str) -> Result<NoteMeta, ObiError> {
   })
 }
 
-pub fn obsidian_file() -> Result<NoteMeta, ObiError> {
-  let args = vec!["file".to_owned()];
-  let output = obsidian(args, false)?;
+pub fn obsidian_file(path: Option<&String>, name: Option<&String>) -> Result<NoteMeta, ObiError> {
+  let mut args = vec!["file".to_owned()];
 
+  if let Some(path) = path {
+    args.push(format!("path={path}"));
+  }
+
+  if let Some(name) = name {
+    args.push(format!("file={name}"));
+  }
+
+  let output = obsidian(args, false)?;
   parse_obsidian(&String::from_utf8_lossy(&output.stdout))
 }
 

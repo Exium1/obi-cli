@@ -14,8 +14,8 @@ pub enum ObiError {
     total: usize,
   },
 
-  #[error("anchor not found in note: {0:?}")]
-  AnchorNotFound(String),
+  #[error("anchor not found in note")]
+  AnchorNotFound(),
 
   #[error("anchor {anchor:?} matches {count} times; use --all or a more specific anchor")]
   AnchorAmbiguous { anchor: String, count: usize },
@@ -55,7 +55,7 @@ impl ObiError {
     match self {
       Self::InvalidLine { .. }
       | Self::LineOutOfRange { .. }
-      | Self::AnchorNotFound(_)
+      | Self::AnchorNotFound()
       | Self::AnchorAmbiguous { .. }
       | Self::Stdin(_)
       | Self::ContentIsEmpty()

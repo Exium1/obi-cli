@@ -29,7 +29,6 @@ pub struct SuccessReadOutput {
   content: String,
   lines: RangeInclusive<usize>,
   total_lines: Option<usize>,
-  range: Option<RangeInclusive<usize>>,
   outline: Option<OutlineOutput>,
 }
 

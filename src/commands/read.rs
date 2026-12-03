@@ -1,14 +1,20 @@
-use std::ops::RangeInclusive;
+use std::{
+  io::{self, IsTerminal},
+  ops::RangeInclusive,
+};
 
 use clap::{ArgAction, Args, Parser};
 
 use crate::{
   cli::Runnable,
   commands::replace::NoteArgs,
-  core::obsidian::obsidian_read,
+  core::obsidian::{obsidian_file, obsidian_vault},
   errors::ObiError,
-  util::{get_target_path, hash_content, parse_line_range},
-  utils::formatting::{Format, FormatType, SuccessReadOutput},
+  util::{add_line_numbers, hash_content, new_line_type, parse_line_range},
+  utils::{
+    file::read,
+    formatting::{Format, FormatType, SuccessReadOutput},
+  },
 };
 
 #[derive(Parser, Debug)]
@@ -27,13 +33,8 @@ pub struct ReadCommand {
   #[command(flatten)]
   matching: MatchingArgs,
 
-  /// Print hash, lines, range, content as format
-  #[arg(short, long, value_enum, value_name = "F", help_heading = "Output")]
-  format: Option<FormatType>,
-
-  /// Prefix each line with its line number
-  #[arg(long, help_heading = "Output")]
-  numbered: bool,
+  #[command(flatten)]
+  output: OutputArgs,
 
   #[arg(
     short,
@@ -49,7 +50,7 @@ pub struct ReadCommand {
 #[group(multiple = false)]
 #[command(next_help_heading = "Section (only one)")]
 struct PartArgs {
-  /// Only this section, heading included
+  /// Only this section, heading included ('# ' prefix required)
   #[arg(short = 'H', long, value_name = "H")]
   heading: Option<String>,
 
@@ -62,119 +63,171 @@ struct PartArgs {
 #[command(next_help_heading = "Matching")]
 struct MatchingArgs {
   /// Nth section when >1 headings
-  #[arg(long, default_value_t = 1, value_name = "N")]
-  occurrence: usize,
+  #[arg(long, value_name = "N")]
+  occurrence: Option<usize>,
 }
 
-// #[derive(Args, Debug)]
-// #[group(multiple = false)]
-// #[command(next_help_heading = "Output")]
-// struct OutputArgs {
-//   /// Print as JSON with path, hash, lines, range, content
-//   #[arg(long)]
-//   json: bool,
+#[derive(Args, Debug)]
+#[group(multiple = false)]
+#[command(next_help_heading = "Output")]
+struct OutputArgs {
+  /// Print hash, lines, range, content as format
+  #[arg(short, long, value_enum, value_name = "F")]
+  format: Option<FormatType>,
 
-//   /// Prefix each line with its line number
-//   #[arg(long)]
-//   numbered: bool
-// }
+  /// Prefix each line with its line number
+  #[arg(long)]
+  numbered: bool,
+}
 
 impl Runnable for ReadCommand {
   fn run(self) -> Result<(), ObiError> {
-    //
+    // Calculate absolute file path
+    let vault_meta = obsidian_vault()?;
+    let path_relative = match self.note.path {
+      Some(path) => path,
+      None => obsidian_file(None, self.note.name.as_ref())?.path, // Default to active file if needed
+    };
+    let path_absolute = vault_meta.path.join(&path_relative);
 
     // Fetch content
-    let raw_output = obsidian_read(self.note.name.as_ref(), self.note.path.as_ref())?;
-    let output: String;
+    let read_output = read(&path_absolute)?;
+    let content: String;
+    let mut line_start = 0;
 
     // part args
+    let new_line = new_line_type(&read_output);
     if let Some(heading) = self.part.heading {
-      let section =
-        extract_section(&raw_output, &heading, self.matching.occurrence).unwrap_or("".into());
-      output = section;
+      // See if heading is sufficient
+      let matches = heading_matches(&read_output, &heading);
+
+      if matches == 0 {
+        return Err(ObiError::AnchorNotFound());
+      } else if matches > 1 && self.matching.occurrence.is_none() {
+        return Err(ObiError::AnchorAmbiguous {
+          anchor: heading,
+          count: matches,
+        });
+      }
+
+      let occurrence = self.matching.occurrence.unwrap_or(0) + 1;
+
+      if let Some((section, ls)) = extract_section(&read_output, &heading, occurrence) {
+        content = section;
+        line_start = ls;
+      } else {
+        return Err(ObiError::AnchorNotFound());
+      }
     } else if let Some(line) = self.part.line {
       // Calculate line range for `line` arg
       if let Some(lr) = parse_line_range(&line) {
-        let total_lines = raw_output.lines().count();
-        if *lr.end() >= total_lines {
+        let total_lines = read_output.split(new_line).count();
+
+        if lr.end() > &total_lines {
           return Err(ObiError::LineOutOfRange {
-            start: *lr.start() + 1,
-            end: *lr.end() + 1,
+            start: *(lr.start()),
+            end: *(lr.end()),
             total: total_lines,
           });
         }
 
-        output = get_line_slice(&raw_output, lr);
+        content = get_line_slice(&read_output, &lr);
+        line_start = lr.start().clone();
       } else {
         return Err(ObiError::InvalidLine {
           input: line,
-          reason: " line or line range could not be parsed".into(),
+          reason: "line or line range could not be parsed".into(),
         });
       }
     } else {
-      output = raw_output.clone();
+      content = read_output.clone();
     }
 
-    // format output (json vs numbered vs raw)
-    // match self.format {
-    //   Some(FormatType::Json) => println!("{:}", add_line_numbers(&output)),
-    //   _ => println!("{:}", output),
-    // }
-
-    if let Some(f) = self.format {
+    // Format or number output
+    if let Some(f) = self.output.format {
       // Get some additional info for formatting
-      let target_path = get_target_path(self.note.path)?;
-      let hash = hash_content(&raw_output);
+      let hash = hash_content(&read_output);
       let read_output = SuccessReadOutput::new(
         "ok".to_string(),
-        target_path,
+        path_relative,
         hash,
-        output.clone(),
-        0..=output.lines().count(),
-        Some(raw_output.lines().count()),
-        None,
+        content.clone(),
+        line_start..=(line_start + content.split(new_line).count() - 1),
+        Some(read_output.split(new_line).count()),
         None,
       );
 
       if let Some(output_formatted) = read_output.format_to(f) {
-        println!("{:}", output_formatted);
+        print!("{:}", output_formatted);
       } else {
-        println!("Unable to format the output.")
+        return Err(ObiError::JSONInputInvalid()); // TODO: create error - unable to format the output
       }
+    } else if self.output.numbered {
+      print!("{:}", add_line_numbers(&content, line_start))
     } else {
-      if self.numbered {
-        println!("{:}", add_line_numbers(&output))
-      } else {
-        println!("{:}", &output);
-      }
+      print!("{:}", &content);
+    }
+
+    if io::stdout().is_terminal() {
+      println!(); // Adds a newline only in an interactive terminal
     }
 
     Ok(())
   }
 }
 
-pub fn extract_section(content: &String, heading: &String, nth: usize) -> Option<String> {
+pub fn heading_matches(content: &String, heading: &String) -> usize {
+  let mut heading_occurrences = 0;
+  let mut fenced = false;
+  let new_line = new_line_type(content);
+
+  for line in content.split(new_line) {
+    let trimmed = line.trim_start();
+
+    if trimmed.starts_with("```") {
+      fenced = !fenced;
+    } else if !fenced {
+      if trimmed.starts_with(heading) {
+        heading_occurrences += 1;
+      }
+    }
+  }
+
+  return heading_occurrences;
+}
+
+// Returns content and line off set of content
+pub fn extract_section(content: &String, heading: &String, nth: usize) -> Option<(String, usize)> {
   let mut capturing = false;
+  let mut fenced = false;
   let mut result = Vec::new();
   let mut target_level = 0;
   let mut matches_seen = 1;
+  let mut fenced = false;
+  let mut line_start = 0;
+  let new_line = new_line_type(content);
 
-  for line in content.lines() {
+  for (i, line) in content.split(new_line).enumerate() {
     let trimmed = line.trim_start();
     let hashes = trimmed.chars().take_while(|&c| c == '#').count();
     let is_heading = hashes > 0 && trimmed.chars().nth(hashes) == Some(' ');
 
-    if is_heading {
-      if capturing {
-        if hashes <= target_level {
-          break;
+    if trimmed.starts_with("```") {
+      fenced = !fenced;
+    } else if !fenced {
+      if is_heading {
+        if capturing {
+          if hashes <= target_level {
+            break;
+          }
+        } else if trimmed == heading {
+          if matches_seen == nth {
+            capturing = true;
+            target_level = hashes;
+            line_start = i + 1;
+          }
+          matches_seen += 1;
         }
-      } else if trimmed == heading {
-        if matches_seen == nth {
-          capturing = true;
-          target_level = hashes;
-        }
-        matches_seen += 1;
       }
     }
 
@@ -186,32 +239,23 @@ pub fn extract_section(content: &String, heading: &String, nth: usize) -> Option
   if result.is_empty() {
     None
   } else {
-    Some(result.join(new_line_type(content)))
+    Some((result.join(new_line_type(content)), line_start))
   }
 }
 
-fn get_line_slice(text: &str, range: RangeInclusive<usize>) -> String {
-  let start = *range.start();
-  let end = *range.end();
+// 1 indexed
+fn get_line_slice(text: &str, range: &RangeInclusive<usize>) -> String {
+  let start = range.start() - 1;
+  let end = range.end() - 1;
   let count = end.saturating_sub(start) + 1;
+  let new_line = new_line_type(text);
+
+  // println!("{:?}", text.split(new_line).skip(start));
 
   text
-    .lines()
+    .split(new_line)
     .skip(start)
     .take(count)
     .collect::<Vec<_>>()
     .join(new_line_type(text))
-}
-
-pub fn new_line_type(text: &str) -> &str {
-  return if text.contains("\r\n") { "\r\n" } else { "\n" };
-}
-
-pub fn add_line_numbers(input: &str) -> String {
-  input
-    .lines()
-    .enumerate()
-    .map(|(i, line)| format!("{:>2}: {}", i + 1, line))
-    .collect::<Vec<_>>()
-    .join("\n")
 }

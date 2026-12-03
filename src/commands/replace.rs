@@ -164,6 +164,12 @@ impl Runnable for ReplaceCommand {
     // Read stdin if required
     let stdin: String =
       if self.text.old.eq(&InputValue::Dash) || self.text.new.eq(&InputValue::Dash) {
+        if self.text.old.eq(&InputValue::Dash)
+          && self.text.new.eq(&InputValue::Dash)
+          && !self.text.json_input
+        {
+          return Err(ObiError::JSONInputInvalid());
+        }
         read_stdin_content()?
       } else {
         "".to_string()
@@ -210,7 +216,7 @@ impl Runnable for ReplaceCommand {
     let vault_meta = obsidian_vault()?;
     let path_relative = match self.note.path {
       Some(path) => path,
-      None => obsidian_file()?.path, // Default to active file
+      None => obsidian_file(None, self.note.name.as_ref())?.path, // Default to active file if needed
     };
     let path_absolute = vault_meta.path.join(&path_relative);
 
@@ -292,20 +298,21 @@ fn replace_content(
 ) -> Result<String, ObiError> {
   let mut result = original.to_string();
   let count = result.matches(old).count();
-  let ambiguous_error = ObiError::AnchorAmbiguous {
+  let anchor_ambiguous_error = ObiError::AnchorAmbiguous {
     anchor: old.into(),
     count: count,
   };
+  let anchor_missing_error = ObiError::AnchorNotFound();
 
   if let Some(n) = occurrence {
     if let Some(nth) = n.checked_sub(1) {
       if let Some((idx, matched)) = result.match_indices(old).nth(nth) {
         result.replace_range(idx..idx + matched.len(), new);
       } else {
-        return Err(ambiguous_error);
+        return Err(anchor_missing_error);
       }
     } else {
-      return Err(ambiguous_error);
+      return Err(anchor_ambiguous_error);
     }
   } else if all {
     result = result.replace(old, new);
@@ -313,7 +320,9 @@ fn replace_content(
     let count = result.matches(old).count();
 
     if count > 1 {
-      return Err(ambiguous_error);
+      return Err(anchor_ambiguous_error);
+    } else if count == 0 {
+      return Err(anchor_missing_error);
     }
 
     result = result.replacen(old, new, 1);
