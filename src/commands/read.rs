@@ -108,15 +108,20 @@ impl Runnable for ReadCommand {
           anchor: heading,
           count: matches,
         });
+      } else if matches < self.matching.occurrence.unwrap_or(1) {
+        return Err(ObiError::AnchorAmbiguous {
+          anchor: heading,
+          count: matches,
+        });
       }
 
-      let occurrence = self.matching.occurrence.unwrap_or(0) + 1;
+      let nth_occurrence = self.matching.occurrence.unwrap_or(1).saturating_sub(1);
 
-      if let Some((section, ls)) = extract_section(&read_output, &heading, occurrence) {
+      if let Some((section, ls)) = extract_section(&read_output, &heading, nth_occurrence) {
         content = section;
         line_start = ls;
       } else {
-        return Err(ObiError::AnchorNotFound());
+        return Err(ObiError::AnchorNotFound()); // TODO: new error for this
       }
     } else if let Some(line) = self.part.line {
       // Calculate line range for `line` arg
@@ -202,7 +207,7 @@ pub fn extract_section(content: &String, heading: &String, nth: usize) -> Option
   let mut fenced = false;
   let mut result = Vec::new();
   let mut target_level = 0;
-  let mut matches_seen = 1;
+  let mut matches_seen = 0;
   let mut fenced = false;
   let mut line_start = 0;
   let new_line = new_line_type(content);
@@ -249,8 +254,6 @@ fn get_line_slice(text: &str, range: &RangeInclusive<usize>) -> String {
   let end = range.end() - 1;
   let count = end.saturating_sub(start) + 1;
   let new_line = new_line_type(text);
-
-  // println!("{:?}", text.split(new_line).skip(start));
 
   text
     .split(new_line)
