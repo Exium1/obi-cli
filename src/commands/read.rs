@@ -7,7 +7,7 @@ use clap::{ArgAction, Args, Parser};
 
 use crate::{
   cli::Runnable,
-  commands::replace::NoteArgs,
+  commands::models::args::NoteArgs,
   core::{
     file_path::FilePath,
     formatting::{Format, FormatType, SuccessReadOutput},

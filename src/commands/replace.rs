@@ -1,13 +1,14 @@
-use clap::{ArgAction, ArgGroup, Args, Parser, ValueEnum};
+use clap::{ArgAction, ArgGroup, Args, Parser};
 use serde::Deserialize;
 use similar::TextDiff;
 use std::{convert::Infallible, str::FromStr};
 
 use crate::{
   cli::Runnable,
+  commands::models::args::{NoteArgs, OpenType, OutputArgs, WriteSafetyArgs},
   core::{
     file_path::FilePath,
-    formatting::{Format, FormatType, SuccessWriteOutput},
+    formatting::{Format, SuccessWriteOutput},
     obsidian::obsidian_open,
   },
   errors::ObiError,
@@ -33,12 +34,6 @@ impl FromStr for InputValue {
   }
 }
 
-#[derive(ValueEnum, Clone, Debug, PartialEq, Eq)]
-enum OpenType {
-  New,
-  Current,
-}
-
 #[derive(Parser, Debug)]
 #[command(
   about = "Replace text in a note",
@@ -52,23 +47,19 @@ enum OpenType {
 )]
 pub struct ReplaceCommand {
   #[command(flatten)]
-  note: NoteArgs,
+  text: TextArgs,
 
   #[command(flatten)]
-  text: TextArgs,
+  note: NoteArgs,
 
   #[command(flatten)]
   matching: MatchingArgs,
 
   #[command(flatten)]
-  safety: SafetyArgs,
+  safety: WriteSafetyArgs,
 
   #[command(flatten)]
   output: OutputArgs,
-
-  /// Print hash, lines, range, content as format
-  #[arg(short, long, value_enum, value_name = "F", help_heading = "Output")]
-  format: Option<FormatType>,
 
   #[arg(
     short,
@@ -78,18 +69,6 @@ pub struct ReplaceCommand {
     help_heading = "Other",
   )]
   help: Option<bool>,
-}
-
-#[derive(Args, Debug)]
-#[command(next_help_heading = "Note")]
-pub struct NoteArgs {
-  /// Name of note [default: active file]
-  #[arg(short, long)]
-  pub name: Option<String>,
-
-  /// Path of note [default: active file]
-  #[arg(short, long)]
-  pub path: Option<String>,
 }
 
 #[derive(Args, Debug)]
@@ -119,39 +98,6 @@ struct MatchingArgs {
   /// Select all occurrences of the old string to replace
   #[arg(long)]
   all: bool,
-}
-
-#[derive(Args, Debug)]
-#[command(next_help_heading = "Safety")]
-struct SafetyArgs {
-  /// Abort unless the note's current hash is H
-  #[arg(long = "expected-hash", value_name = "H")]
-  expected_hash: Option<String>,
-
-  /// Allow an empty 'new' string (deleting)
-  #[arg(long = "allow-empty")]
-  allow_empty: bool,
-
-  /// Show diff without writing to note
-  #[arg(long = "dry-run")]
-  dry_run: bool,
-
-  /// Context lines in diff
-  #[arg(long, default_value_t = 3, value_name = "N")]
-  context: usize,
-}
-
-#[derive(Args, Debug)]
-#[command(next_help_heading = "Output")]
-struct OutputArgs {
-  /// Open this note after replacing [default: current]
-  #[arg(
-    long,
-    num_args = 0..=1,
-    value_name = "T",
-    default_missing_value = "current"
-  )]
-  open: Option<OpenType>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -251,7 +197,7 @@ impl Runnable for ReplaceCommand {
     }
 
     // Create diff only if it will be displayed.
-    if self.format.is_some() || self.safety.dry_run {
+    if self.output.format.is_some() || self.safety.dry_run {
       // Generate diff
       let diff = TextDiff::from_lines(&read_output, &updated_content);
       let diff_output = diff
@@ -259,7 +205,7 @@ impl Runnable for ReplaceCommand {
         .context_radius(self.safety.context) // Hides all unchanged lines
         .to_string();
 
-      if let Some(f) = self.format {
+      if let Some(f) = self.output.format {
         let write_output = SuccessWriteOutput::new(
           "ok".to_string(),
           &path_relative,
