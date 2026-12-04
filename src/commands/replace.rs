@@ -5,7 +5,10 @@ use std::{convert::Infallible, str::FromStr};
 
 use crate::{
   cli::Runnable,
-  core::obsidian::{obsidian_file, obsidian_open, obsidian_vault},
+  core::{
+    helpers::FilePath,
+    obsidian::{obsidian_file, obsidian_open, obsidian_vault},
+  },
   errors::ObiError,
   util::{hash_content, read_stdin_content},
   utils::{
@@ -213,12 +216,10 @@ impl Runnable for ReplaceCommand {
     }
 
     // Get vault path and target file path (defaults to active)
-    let vault_meta = obsidian_vault()?;
-    let path_relative = match self.note.path {
-      Some(path) => path,
-      None => obsidian_file(None, self.note.name.as_ref())?.path, // Default to active file if needed
-    };
-    let path_absolute = vault_meta.path.join(&path_relative);
+    let FilePath {
+      relative: path_relative,
+      absolute: path_absolute,
+    } = FilePath::new(self.note.path.as_ref(), self.note.name.as_ref())?;
 
     // Get note contents using absolute path
     let read_output = read(&path_absolute)?;

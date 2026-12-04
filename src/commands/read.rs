@@ -8,7 +8,10 @@ use clap::{ArgAction, Args, Parser};
 use crate::{
   cli::Runnable,
   commands::replace::NoteArgs,
-  core::obsidian::{obsidian_file, obsidian_vault},
+  core::{
+    helpers::FilePath,
+    obsidian::{obsidian_file, obsidian_vault},
+  },
   errors::ObiError,
   util::{add_line_numbers, hash_content, new_line_type, parse_line_range},
   utils::{
@@ -82,13 +85,11 @@ struct OutputArgs {
 
 impl Runnable for ReadCommand {
   fn run(self) -> Result<(), ObiError> {
-    // Calculate absolute file path
-    let vault_meta = obsidian_vault()?;
-    let path_relative = match self.note.path {
-      Some(path) => path,
-      None => obsidian_file(None, self.note.name.as_ref())?.path, // Default to active file if needed
-    };
-    let path_absolute = vault_meta.path.join(&path_relative);
+    // Get file paths
+    let FilePath {
+      relative: path_relative,
+      absolute: path_absolute,
+    } = FilePath::new(self.note.path.as_ref(), self.note.name.as_ref())?;
 
     // Fetch content
     let read_output = read(&path_absolute)?;
@@ -207,12 +208,11 @@ pub fn heading_matches(content: &String, heading: &String) -> usize {
 // Returns content and line off set of content
 pub fn extract_section(content: &String, heading: &String, nth: usize) -> Option<(String, usize)> {
   let mut capturing = false;
-  let mut fenced = false;
   let mut result = Vec::new();
   let mut target_level = 0;
   let mut matches_seen = 0;
-  let mut fenced = false;
   let mut line_start = 0;
+  let mut fenced = false;
   let new_line = new_line_type(content);
 
   for (i, line) in content.split(new_line).enumerate() {

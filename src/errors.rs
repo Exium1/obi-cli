@@ -28,9 +28,6 @@ pub enum ObiError {
   #[error("no active file was found; use path or name")]
   ObsidianNoActiveFile(),
 
-  #[error("could not find the file {0:?}")]
-  ObsidianMissingFile(String),
-
   // TARGET NOT FOUND (4)
   #[error("anchor not found in note")]
   AnchorNotFound(),
@@ -56,7 +53,7 @@ pub enum ObiError {
   #[error("could not launch the obsidian CLI (is Obsidian installed and running?): {0}")]
   ObsidianLaunch(#[source] io::Error),
 
-  #[error("obsidian CLI's output wasn't expected: {0:?}")]
+  #[error("obsidian CLI output wasn't expected: {0:?}")]
   ObsidianOutputUnexpected(String),
 
   #[error("obsidian CLI failed ({status}): {message}")]
@@ -82,7 +79,7 @@ impl ObiError {
       | Self::InvalidLine { .. }
       | Self::LineOutOfRange { .. }
       | Self::ReadStdin(_) => 2,
-      Self::ObsidianMissingFile(_) | Self::ObsidianNoActiveFile() => 3,
+      Self::ObsidianNoActiveFile() => 3,
       Self::AnchorNotFound() => 4,
       Self::AnchorAmbiguous { .. } => 5,
       Self::ContentHashUnexpected(_) => 6,

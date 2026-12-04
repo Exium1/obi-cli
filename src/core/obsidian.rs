@@ -143,7 +143,6 @@ pub fn obsidian_file(path: Option<&String>, name: Option<&String>) -> Result<Not
   })
 }
 
-#[derive(Debug)]
 pub struct VaultMeta {
   pub name: String,
   pub path: PathBuf,
