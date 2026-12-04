@@ -6,15 +6,13 @@ use std::{convert::Infallible, str::FromStr};
 use crate::{
   cli::Runnable,
   core::{
-    helpers::FilePath,
-    obsidian::{obsidian_file, obsidian_open, obsidian_vault},
+    file_path::FilePath,
+    formatting::{Format, FormatType, SuccessWriteOutput},
+    obsidian::obsidian_open,
   },
   errors::ObiError,
   util::{hash_content, read_stdin_content},
-  utils::{
-    file::{read, write},
-    formatting::{Format, FormatType, SuccessWriteOutput},
-  },
+  utils::file::{read, write},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -264,7 +262,7 @@ impl Runnable for ReplaceCommand {
       if let Some(f) = self.format {
         let write_output = SuccessWriteOutput::new(
           "ok".to_string(),
-          path_relative.clone(),
+          &path_relative,
           hash_new,
           "replace".to_string(),
           self.safety.dry_run,

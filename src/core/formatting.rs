@@ -22,20 +22,20 @@ pub struct OutlineOutput {
 
 #[skip_serializing_none]
 #[derive(Debug, Serialize, new)]
-pub struct SuccessReadOutput {
+pub struct SuccessReadOutput<'a> {
   status: String,
   path: String,
   hash: String,
-  content: String,
-  lines: RangeInclusive<usize>,
-  total_lines: Option<usize>,
+  content: &'a String, // Reference since we don't should clone large files
+  lines: &'a RangeInclusive<usize>,
+  total_lines: usize,
   outline: Option<OutlineOutput>,
 }
 
 #[derive(Debug, Serialize, new)]
-pub struct SuccessWriteOutput {
+pub struct SuccessWriteOutput<'a> {
   status: String,
-  path: String,
+  path: &'a String,
   hash: String,
   command: String,
   dry_run: bool,
@@ -53,7 +53,7 @@ pub trait Format {
   fn format_to(&self, f: &FormatType) -> Option<String>;
 }
 
-impl Format for SuccessReadOutput {
+impl Format for SuccessReadOutput<'_> {
   fn format_to(&self, f: &FormatType) -> Option<String> {
     match f {
       FormatType::Json => serde_json::to_string_pretty(&self).ok(),
@@ -63,7 +63,7 @@ impl Format for SuccessReadOutput {
   }
 }
 
-impl Format for SuccessWriteOutput {
+impl Format for SuccessWriteOutput<'_> {
   fn format_to(&self, f: &FormatType) -> Option<String> {
     match f {
       FormatType::Json => serde_json::to_string_pretty(&self).ok(),

@@ -13,16 +13,15 @@ pub struct FilePath {
 impl FilePath {
   pub fn new(path: Option<&String>, name: Option<&String>) -> Result<Self, ObiError> {
     let vault_meta = obsidian_vault()?;
-
-    let path_relative = match path {
+    let relative = match path {
       Some(p) => p,
       None => &obsidian_file(None, name)?.path, // Default to active file if needed
     };
-    let path_absolute = vault_meta.path.join(&path_relative);
+    let absolute = vault_meta.path.join(&relative);
 
     Ok(Self {
-      relative: path_relative.clone(),
-      absolute: path_absolute,
+      relative: relative.clone(),
+      absolute,
     })
   }
 }

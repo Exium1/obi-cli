@@ -32,6 +32,9 @@ pub enum ObiError {
   #[error("anchor not found in note")]
   AnchorNotFound(),
 
+  #[error("heading not found in note: {0:?}")]
+  HeadingNotFound(String),
+
   // AMBIGUOUS TARGET (5)
   #[error("anchor {anchor:?} matches {count} times; use --all or a more specific anchor")]
   AnchorAmbiguous { anchor: String, count: usize },
@@ -80,7 +83,7 @@ impl ObiError {
       | Self::LineOutOfRange { .. }
       | Self::ReadStdin(_) => 2,
       Self::ObsidianNoActiveFile() => 3,
-      Self::AnchorNotFound() => 4,
+      Self::AnchorNotFound() | Self::HeadingNotFound(_) => 4,
       Self::AnchorAmbiguous { .. } => 5,
       Self::ContentHashUnexpected(_) => 6,
       Self::ContentIsEmpty() => 8,

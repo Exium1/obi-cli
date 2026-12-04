@@ -49,7 +49,7 @@ pub fn new_line_type(text: &str) -> &str {
   return if text.contains("\r\n") { "\r\n" } else { "\n" };
 }
 
-pub fn add_line_numbers(input: &str, offset: usize) -> String {
+pub fn add_line_numbers(input: &str, offset: &usize) -> String {
   let new_line = new_line_type(input);
   input
     .split(new_line)

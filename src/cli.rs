@@ -1,5 +1,5 @@
 use crate::{
-  commands::{read::ReadCommand, replace::ReplaceCommand},
+  commands::{read::ReadCommand, replace::ReplaceCommand, section::SectionCommand},
   errors::ObiError,
 };
 use clap::{
@@ -49,6 +49,7 @@ pub trait Runnable {
 pub enum Commands {
   Read(ReadCommand),
   Replace(ReplaceCommand),
+  Section(SectionCommand),
 
   #[command(
     external_subcommand,

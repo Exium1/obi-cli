@@ -9,15 +9,12 @@ use crate::{
   cli::Runnable,
   commands::replace::NoteArgs,
   core::{
-    helpers::FilePath,
-    obsidian::{obsidian_file, obsidian_vault},
+    file_path::FilePath,
+    formatting::{Format, FormatType, SuccessReadOutput},
   },
   errors::ObiError,
   util::{add_line_numbers, hash_content, new_line_type, parse_line_range},
-  utils::{
-    file::read,
-    formatting::{Format, FormatType, SuccessReadOutput},
-  },
+  utils::file::read,
 };
 
 #[derive(Parser, Debug)]
@@ -92,42 +89,43 @@ impl Runnable for ReadCommand {
     } = FilePath::new(self.note.path.as_ref(), self.note.name.as_ref())?;
 
     // Fetch content
-    let read_output = read(&path_absolute)?;
-    let content: String;
-    let mut line_start = 1;
+    let file_content = read(&path_absolute)?;
+    let owned_section: String; // Holds ownership in the outer scope
+    let parsed_content: &String; // Your existing default
+    let line_range: RangeInclusive<usize>;
 
     // part args
-    let new_line = new_line_type(&read_output);
+    let new_line = new_line_type(&file_content);
+
     if let Some(heading) = self.part.heading {
-      // See if heading is sufficient
-      let matches = heading_matches(&read_output, &heading);
+      // Verify heading match count is valid
+      let matches = heading_matches(&file_content, &heading);
 
       if matches == 0 {
         return Err(ObiError::AnchorNotFound());
-      } else if matches > 1 && self.matching.occurrence.is_none() {
-        return Err(ObiError::AnchorAmbiguous {
-          anchor: heading,
-          count: matches,
-        });
-      } else if matches < self.matching.occurrence.unwrap_or(1) {
+      } else if matches > 1 && self.matching.occurrence.is_none()
+        || matches < self.matching.occurrence.unwrap_or(1)
+      {
         return Err(ObiError::AnchorAmbiguous {
           anchor: heading,
           count: matches,
         });
       }
 
+      // Convert 1 based index to 0 based
       let nth_occurrence = self.matching.occurrence.unwrap_or(1).saturating_sub(1);
 
-      if let Some((section, ls)) = extract_section(&read_output, &heading, nth_occurrence) {
-        content = section;
-        line_start = ls;
+      if let Some((section, lr)) = extract_section(&file_content, &heading, nth_occurrence) {
+        owned_section = section;
+        parsed_content = &owned_section;
+        line_range = lr;
       } else {
-        return Err(ObiError::AnchorNotFound()); // TODO: new error for this
+        return Err(ObiError::HeadingNotFound(heading));
       }
     } else if let Some(line) = self.part.line {
       // Calculate line range for `line` arg
       if let Some(lr) = parse_line_range(&line) {
-        let total_lines = read_output.split(new_line).count();
+        let total_lines = file_content.split(new_line).count();
 
         if lr.end() > &total_lines {
           return Err(ObiError::LineOutOfRange {
@@ -137,8 +135,9 @@ impl Runnable for ReadCommand {
           });
         }
 
-        content = get_line_slice(&read_output, &lr);
-        line_start = lr.start().clone();
+        owned_section = get_line_slice(&file_content, &lr);
+        parsed_content = &owned_section;
+        line_range = lr;
       } else {
         return Err(ObiError::InvalidLine {
           input: line,
@@ -146,20 +145,21 @@ impl Runnable for ReadCommand {
         });
       }
     } else {
-      content = read_output.clone();
+      parsed_content = &file_content;
+      line_range = 1..=parsed_content.split(new_line).count();
     }
 
     // Format or number output
     if let Some(f) = self.output.format {
       // Get some additional info for formatting
-      let hash = hash_content(&read_output);
+      let hash = hash_content(&file_content);
       let read_output = SuccessReadOutput::new(
         "ok".to_string(),
         path_relative,
         hash,
-        content.clone(),
-        line_start..=(line_start + content.split(new_line).count() - 1),
-        Some(read_output.split(new_line).count()),
+        parsed_content,
+        &line_range,
+        line_range.end() - line_range.start() + 1,
         None,
       );
 
@@ -172,9 +172,9 @@ impl Runnable for ReadCommand {
         ));
       }
     } else if self.output.numbered {
-      print!("{:}", add_line_numbers(&content, line_start))
+      print!("{:}", add_line_numbers(&parsed_content, line_range.start()))
     } else {
-      print!("{:}", &content);
+      print!("{:}", &parsed_content);
     }
 
     if io::stdout().is_terminal() {
@@ -185,6 +185,7 @@ impl Runnable for ReadCommand {
   }
 }
 
+/// Given [`content`], see how many [`heading`] occurrences there are. (accounts for code fencing)
 pub fn heading_matches(content: &String, heading: &String) -> usize {
   let mut heading_occurrences = 0;
   let mut fenced = false;
@@ -206,7 +207,11 @@ pub fn heading_matches(content: &String, heading: &String) -> usize {
 }
 
 // Returns content and line off set of content
-pub fn extract_section(content: &String, heading: &String, nth: usize) -> Option<(String, usize)> {
+pub fn extract_section(
+  content: &String,
+  heading: &String,
+  nth: usize,
+) -> Option<(String, RangeInclusive<usize>)> {
   let mut capturing = false;
   let mut result = Vec::new();
   let mut target_level = 0;
@@ -247,7 +252,10 @@ pub fn extract_section(content: &String, heading: &String, nth: usize) -> Option
   if result.is_empty() {
     None
   } else {
-    Some((result.join(new_line_type(content)), line_start))
+    Some((
+      result.join(new_line_type(content)),
+      line_start..=result.len(),
+    ))
   }
 }
 

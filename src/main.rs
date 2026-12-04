@@ -24,6 +24,7 @@ fn main() -> ExitCode {
   let result = match cli.command {
     Commands::Read(cmd) => cmd.run(),
     Commands::Replace(cmd) => cmd.run(),
+    Commands::Section(cmd) => cmd.run(),
     Commands::External(args) => obsidian(args, true).map(|_| ()),
   };
 
