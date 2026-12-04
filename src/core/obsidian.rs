@@ -79,64 +79,6 @@ pub fn obsidian(args: Vec<String>, show_output: bool) -> Result<Output, ObiError
   Ok(output)
 }
 
-pub fn obsidian_read(name: Option<&String>, path: Option<&String>) -> Result<String, ObiError> {
-  let mut args = vec!["read".to_owned()];
-
-  if let Some(path) = path {
-    args.push(format!("path={path}"));
-  }
-
-  if let Some(name) = name {
-    args.push(format!("name={name}"));
-  }
-
-  let output = obsidian(args, false)?;
-  let text = String::from_utf8_lossy(&output.stdout);
-  let text = text
-    .strip_suffix("\r\n")
-    .or_else(|| text.strip_suffix('\n'))
-    .unwrap_or(&text);
-
-  if text.starts_with("Error: File \"") {
-    return Err(ObiError::ObsidianMissingFile(match path {
-      Some(path) => path.into(),
-      None => "".into(),
-    }));
-  }
-
-  Ok(text.to_owned())
-}
-
-pub fn obsidian_create(
-  path: &String,
-  name: &Option<String>,
-  content: &String,
-  open: bool,
-  newtab: bool,
-) -> Result<String, ObiError> {
-  let mut args = vec![
-    "create".to_owned(),
-    format!("path={path}"),
-    format!("content={content}"),
-    "overwrite".to_owned(),
-  ];
-
-  if let Some(name) = name {
-    args.push(format!("name={name}"));
-  }
-
-  if open {
-    args.push(format!("open"));
-  }
-
-  if newtab {
-    args.push(format!("newtab"));
-  }
-
-  let output = obsidian(args, true)?;
-  Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-}
-
 #[derive(Debug)]
 pub struct NoteMeta {
   pub path: String,
@@ -147,7 +89,20 @@ pub struct NoteMeta {
   pub modified: u64,
 }
 
-fn parse_obsidian(output: &str) -> Result<NoteMeta, ObiError> {
+pub fn obsidian_file(path: Option<&String>, name: Option<&String>) -> Result<NoteMeta, ObiError> {
+  let mut args = vec!["file".to_owned()];
+
+  if let Some(path) = path {
+    args.push(format!("path={path}"));
+  }
+
+  if let Some(name) = name {
+    args.push(format!("file={name}"));
+  }
+
+  let output_raw = obsidian(args, false)?;
+  let output = &String::from_utf8_lossy(&output_raw.stdout);
+
   let mut path = None;
   let mut name = None;
   let mut extension = None;
@@ -176,7 +131,7 @@ fn parse_obsidian(output: &str) -> Result<NoteMeta, ObiError> {
     }
   }
 
-  let err = || ObiError::ObsidianMismatch("missing or invalid field".into());
+  let err = || ObiError::ObsidianOutputUnexpected("missing or invalid field".into());
 
   Ok(NoteMeta {
     path: path.ok_or_else(err)?,
@@ -186,21 +141,6 @@ fn parse_obsidian(output: &str) -> Result<NoteMeta, ObiError> {
     created: created.ok_or_else(err)?,
     modified: modified.ok_or_else(err)?,
   })
-}
-
-pub fn obsidian_file(path: Option<&String>, name: Option<&String>) -> Result<NoteMeta, ObiError> {
-  let mut args = vec!["file".to_owned()];
-
-  if let Some(path) = path {
-    args.push(format!("path={path}"));
-  }
-
-  if let Some(name) = name {
-    args.push(format!("file={name}"));
-  }
-
-  let output = obsidian(args, false)?;
-  parse_obsidian(&String::from_utf8_lossy(&output.stdout))
 }
 
 #[derive(Debug)]
@@ -224,7 +164,7 @@ pub fn obsidian_vault() -> Result<VaultMeta, ObiError> {
   let mut size: Option<u64> = None;
 
   if output.starts_with("The CLI is unable to find Obsidian.") {
-    return Err(ObiError::ObsidianNoActiveFile());
+    return Err(ObiError::ObsidianMissingVault());
   }
 
   for line in output.lines() {
@@ -243,7 +183,7 @@ pub fn obsidian_vault() -> Result<VaultMeta, ObiError> {
     }
   }
 
-  let err = || ObiError::ObsidianMismatch("missing or invalid field".into());
+  let err = || ObiError::ObsidianOutputUnexpected("missing or invalid field".into());
 
   Ok(VaultMeta {
     name: name.ok_or_else(err)?,

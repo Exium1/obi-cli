@@ -93,7 +93,7 @@ impl Runnable for ReadCommand {
     // Fetch content
     let read_output = read(&path_absolute)?;
     let content: String;
-    let mut line_start = 0;
+    let mut line_start = 1;
 
     // part args
     let new_line = new_line_type(&read_output);
@@ -162,10 +162,13 @@ impl Runnable for ReadCommand {
         None,
       );
 
-      if let Some(output_formatted) = read_output.format_to(f) {
+      if let Some(output_formatted) = read_output.format_to(&f) {
         print!("{:}", output_formatted);
       } else {
-        return Err(ObiError::JSONInputInvalid()); // TODO: create error - unable to format the output
+        return Err(ObiError::OutputFormatFailure(
+          format!("{:?}", f),
+          format!("{:?}", read_output),
+        ));
       }
     } else if self.output.numbered {
       print!("{:}", add_line_numbers(&content, line_start))

@@ -3,7 +3,14 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum ObiError {
-  // Input problems (the caller can fix these)
+  // INTERNAL ERROR (1)
+  #[error("unable to format output to {0:?}: {1:?}")]
+  OutputFormatFailure(String, String),
+
+  // USAGE ERROR (2)
+  #[error("json input from stdin could not parse. use `{{\"old\": \"...\", \"new\": \"...\"}}`")]
+  JSONInputInvalid(),
+
   #[error("invalid --line {input:?}: {reason}")]
   InvalidLine { input: String, reason: String },
 
@@ -14,58 +21,77 @@ pub enum ObiError {
     total: usize,
   },
 
-  #[error("anchor not found in note")]
-  AnchorNotFound(),
-
-  #[error("anchor {anchor:?} matches {count} times; use --all or a more specific anchor")]
-  AnchorAmbiguous { anchor: String, count: usize },
-
   #[error("failed to read content from stdin: {0}")]
-  Stdin(#[source] io::Error),
+  ReadStdin(#[source] io::Error),
 
-  #[error("json input from stdin could not parse. use `{{\"old\": \"...\", \"new\": \"...\"}}`")]
-  JSONInputInvalid(),
-
-  #[error("content is empty; use `--allow-empty` if this intentional")]
-  ContentIsEmpty(),
-
-  #[error("content hash was different from expected; current note has hash: {0:?}")]
-  ContentHashUnexpected(String),
-
-  // Obsidian CLI problems (environment or the other tool)
-  #[error("could not launch the obsidian CLI (is Obsidian installed and running?): {0}")]
-  ObsidianLaunch(#[source] io::Error),
-
-  #[error("obsidian CLI failed ({status}): {message}")]
-  ObsidianFailed { status: ExitStatus, message: String },
-
-  #[error("obsidian CLI's output wasn't expected: {0:?}")]
-  ObsidianMismatch(String),
+  // NOTE NOT FOUND (3)
+  #[error("no active file was found; use path or name")]
+  ObsidianNoActiveFile(),
 
   #[error("could not find the file {0:?}")]
   ObsidianMissingFile(String),
 
-  #[error("no active file was found; use path or name")]
-  ObsidianNoActiveFile(),
+  // TARGET NOT FOUND (4)
+  #[error("anchor not found in note")]
+  AnchorNotFound(),
+
+  // AMBIGUOUS TARGET (5)
+  #[error("anchor {anchor:?} matches {count} times; use --all or a more specific anchor")]
+  AnchorAmbiguous { anchor: String, count: usize },
+
+  // CONFLICT (6)
+  #[error("content hash was different from expected; current note has hash: {0:?}")]
+  ContentHashUnexpected(String),
+
+  // WRITE CHECK FAILED (7)
+
+  // INVALID CONTENT (8)
+  #[error("content is empty; use `--allow-empty` if this intentional")]
+  ContentIsEmpty(),
+
+  // NOTE STRUCTURE ERROR (9)
+
+  // OBSIDIAN CLI ERROR (10)
+  /// Obsidian CLI problems (environment or the other tool)
+  #[error("could not launch the obsidian CLI (is Obsidian installed and running?): {0}")]
+  ObsidianLaunch(#[source] io::Error),
+
+  #[error("obsidian CLI's output wasn't expected: {0:?}")]
+  ObsidianOutputUnexpected(String),
+
+  #[error("obsidian CLI failed ({status}): {message}")]
+  ObsidianFailed { status: ExitStatus, message: String },
+
+  #[error("no obsidian vault is open")]
+  ObsidianMissingVault(),
+
+  // FILE I/O ERROR (11)
+  #[error("could not read file at path: {0:?}")]
+  FileReadFailure(String),
+
+  #[error("could not write file at path: {0:?}")]
+  FileWriteFailure(String),
 }
 
 impl ObiError {
   /// Distinct exit codes let scripts and agents tell the categories apart.
   pub fn exit_code(&self) -> u8 {
     match self {
-      Self::InvalidLine { .. }
+      Self::OutputFormatFailure(_, _) => 1,
+      Self::JSONInputInvalid { .. }
+      | Self::InvalidLine { .. }
       | Self::LineOutOfRange { .. }
-      | Self::AnchorNotFound()
-      | Self::AnchorAmbiguous { .. }
-      | Self::Stdin(_)
-      | Self::ContentIsEmpty()
-      | Self::ContentHashUnexpected(_)
-      | Self::JSONInputInvalid() => 2,
+      | Self::ReadStdin(_) => 2,
+      Self::ObsidianMissingFile(_) | Self::ObsidianNoActiveFile() => 3,
+      Self::AnchorNotFound() => 4,
+      Self::AnchorAmbiguous { .. } => 5,
+      Self::ContentHashUnexpected(_) => 6,
+      Self::ContentIsEmpty() => 8,
       Self::ObsidianLaunch(_)
       | Self::ObsidianFailed { .. }
-      | Self::ObsidianMismatch(_)
-      | Self::ObsidianMissingFile(_)
-      | Self::ObsidianNoActiveFile() => 3,
+      | Self::ObsidianOutputUnexpected(_)
+      | Self::ObsidianMissingVault() => 10,
+      Self::FileReadFailure(_) | Self::FileWriteFailure(_) => 11,
     }
   }
 }

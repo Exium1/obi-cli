@@ -270,10 +270,13 @@ impl Runnable for ReplaceCommand {
           diff_output,
         );
 
-        if let Some(output_formatted) = write_output.format_to(f) {
+        if let Some(output_formatted) = write_output.format_to(&f) {
           println!("{:}", output_formatted);
         } else {
-          println!("Unable to format the output.")
+          return Err(ObiError::OutputFormatFailure(
+            format!("{:?}", f),
+            format!("{:?}", write_output),
+          ));
         }
       } else if self.safety.dry_run {
         println!("{}", diff_output);

@@ -50,11 +50,11 @@ pub enum FormatType {
 }
 
 pub trait Format {
-  fn format_to(&self, f: FormatType) -> Option<String>;
+  fn format_to(&self, f: &FormatType) -> Option<String>;
 }
 
 impl Format for SuccessReadOutput {
-  fn format_to(&self, f: FormatType) -> Option<String> {
+  fn format_to(&self, f: &FormatType) -> Option<String> {
     match f {
       FormatType::Json => serde_json::to_string_pretty(&self).ok(),
       FormatType::Yaml => serde_yaml_ng::to_string(&self).ok(),
@@ -64,7 +64,7 @@ impl Format for SuccessReadOutput {
 }
 
 impl Format for SuccessWriteOutput {
-  fn format_to(&self, f: FormatType) -> Option<String> {
+  fn format_to(&self, f: &FormatType) -> Option<String> {
     match f {
       FormatType::Json => serde_json::to_string_pretty(&self).ok(),
       FormatType::Yaml => serde_yaml_ng::to_string(&self).ok(),

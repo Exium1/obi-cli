@@ -8,7 +8,7 @@ pub fn read_stdin_content() -> Result<String, ObiError> {
 
   match stdin().read_to_string(&mut buf) {
     Ok(_) => (),
-    Err(e) => return Err(ObiError::Stdin(e)),
+    Err(e) => return Err(ObiError::ReadStdin(e)),
   }
 
   // Drop a UTF-8 BOM if present (PowerShell and some Windows tools add one)
