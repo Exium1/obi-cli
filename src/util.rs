@@ -1,7 +1,6 @@
 use crate::errors::ObiError;
 use std::io::{Read, stdin};
 use std::ops::RangeInclusive;
-use xxhash_rust::xxh3::xxh3_128;
 
 pub fn read_stdin_content() -> Result<String, ObiError> {
   let mut buf = String::new();
@@ -40,21 +39,20 @@ pub fn parse_line_range(l: &String) -> Option<RangeInclusive<usize>> {
   }
 }
 
-pub fn hash_content(text: &String) -> String {
-  let hash = xxh3_128(text.as_bytes());
-  format!("{:032x}", hash)
-}
-
-pub fn new_line_type(text: &str) -> &str {
-  return if text.contains("\r\n") { "\r\n" } else { "\n" };
+pub fn new_line_type(text: &str) -> String {
+  return if text.contains("\r\n") {
+    "\r\n".into()
+  } else {
+    "\n".into()
+  };
 }
 
 pub fn add_line_numbers(input: &str, offset: &usize) -> String {
   let new_line = new_line_type(input);
   input
-    .split(new_line)
+    .split(&new_line)
     .enumerate()
     .map(|(i, line)| format!("{:>2}: {}", i + offset, line))
     .collect::<Vec<_>>()
-    .join(new_line)
+    .join(&new_line)
 }

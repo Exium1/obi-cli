@@ -1,6 +1,8 @@
+use std::{convert::Infallible, str::FromStr};
+
 use clap::{ArgAction, Parser, Subcommand, ValueEnum};
 
-use crate::commands::models::args::{NoteArgs, WriteSafetyArgs};
+use crate::commands::models::args::{NoteArgs, OutputArgs, WriteSafetyArgs};
 
 #[derive(ValueEnum, Clone, Debug)]
 enum Mode {
@@ -49,6 +51,24 @@ pub enum SectionMode {
   Replace,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub enum InputValue {
+  Text(String),
+  Dash,
+}
+
+impl FromStr for InputValue {
+  type Err = Infallible;
+
+  fn from_str(s: &str) -> Result<Self, Self::Err> {
+    if s == "-" {
+      Ok(InputValue::Dash)
+    } else {
+      Ok(InputValue::Text(s.to_string()))
+    }
+  }
+}
+
 #[derive(Parser, Debug)]
 #[command(
   about = "Update a section in a note",
@@ -58,17 +78,24 @@ pub enum SectionMode {
 pub struct SharedSectionCommand {
   /// New text to replace. ('-' to use stdin)
   #[arg(long, value_name = "TEXT|-")]
-  content: String,
+  pub content: InputValue,
+
+  /// Nth section when >1 headings (1-indexed)
+  #[arg(long, value_name = "N")]
+  pub occurrence: Option<usize>,
 
   /// Section's heading ('# ' prefix required)  
   #[arg(long, value_name = "H")]
-  heading: String,
+  pub heading: String,
 
   #[command(flatten)]
-  note: NoteArgs,
+  pub note: NoteArgs,
 
   #[command(flatten)]
-  safety: WriteSafetyArgs,
+  pub safety: WriteSafetyArgs,
+
+  #[command(flatten)]
+  pub output: OutputArgs,
 
   #[arg(
     short,

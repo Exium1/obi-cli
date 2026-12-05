@@ -1,38 +1,22 @@
 use clap::{ArgAction, ArgGroup, Args, Parser};
 use serde::Deserialize;
 use similar::TextDiff;
-use std::{convert::Infallible, str::FromStr};
 
 use crate::{
   cli::Runnable,
-  commands::models::args::{NoteArgs, OpenType, OutputArgs, WriteSafetyArgs},
+  commands::models::{
+    args::{NoteArgs, OpenType, OutputArgs, WriteSafetyArgs},
+    section::InputValue,
+  },
   core::{
     file_path::FilePath,
     formatting::{Format, SuccessWriteOutput},
     obsidian::obsidian_open,
   },
   errors::ObiError,
-  util::{hash_content, read_stdin_content},
-  utils::file::{read, write},
+  util::read_stdin_content,
+  utils::file::{hash_content, read, read_and_expect_hash, write},
 };
-
-#[derive(Debug, Clone, PartialEq)]
-enum InputValue {
-  Text(String),
-  Dash,
-}
-
-impl FromStr for InputValue {
-  type Err = Infallible;
-
-  fn from_str(s: &str) -> Result<Self, Self::Err> {
-    if s == "-" {
-      Ok(InputValue::Dash)
-    } else {
-      Ok(InputValue::Text(s.to_string()))
-    }
-  }
-}
 
 #[derive(Parser, Debug)]
 #[command(
@@ -166,15 +150,7 @@ impl Runnable for ReplaceCommand {
     } = FilePath::new(self.note.path.as_ref(), self.note.name.as_ref())?;
 
     // Get note contents using absolute path
-    let read_output = read(&path_absolute)?;
-
-    // If provided hash, check if matching
-    if let Some(expected_hash) = self.safety.expected_hash {
-      let actual_hash = hash_content(&read_output);
-      if expected_hash != actual_hash {
-        return Err(ObiError::ContentHashUnexpected(actual_hash));
-      }
-    }
+    let read_output = read_and_expect_hash(&path_absolute, self.safety.expected_hash.as_ref())?;
 
     // Get new string with replaced content
     let updated_content = replace_content(

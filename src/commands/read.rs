@@ -13,8 +13,8 @@ use crate::{
     formatting::{Format, FormatType, SuccessReadOutput},
   },
   errors::ObiError,
-  util::{add_line_numbers, hash_content, new_line_type, parse_line_range},
-  utils::file::read,
+  util::{add_line_numbers, new_line_type, parse_line_range},
+  utils::file::{hash_content, read},
 };
 
 #[derive(Parser, Debug)]
@@ -99,7 +99,7 @@ impl Runnable for ReadCommand {
 
     if let Some(heading) = self.part.heading {
       // Verify heading match count is valid
-      let matches = heading_matches(&file_content, &heading);
+      let matches = heading_match_count(&file_content, &heading);
 
       if matches == 0 {
         return Err(ObiError::AnchorNotFound());
@@ -115,7 +115,7 @@ impl Runnable for ReadCommand {
       // Convert 1 based index to 0 based
       let nth_occurrence = self.matching.occurrence.unwrap_or(1).saturating_sub(1);
 
-      if let Some((section, lr)) = extract_section(&file_content, &heading, nth_occurrence) {
+      if let Some((section, lr)) = extract_section(&file_content, &heading, nth_occurrence, true) {
         owned_section = section;
         parsed_content = &owned_section;
         line_range = lr;
@@ -125,7 +125,7 @@ impl Runnable for ReadCommand {
     } else if let Some(line) = self.part.line {
       // Calculate line range for `line` arg
       if let Some(lr) = parse_line_range(&line) {
-        let total_lines = file_content.split(new_line).count();
+        let total_lines = file_content.split(&new_line).count();
 
         if lr.end() > &total_lines {
           return Err(ObiError::LineOutOfRange {
@@ -146,7 +146,7 @@ impl Runnable for ReadCommand {
       }
     } else {
       parsed_content = &file_content;
-      line_range = 1..=parsed_content.split(new_line).count();
+      line_range = 1..=parsed_content.split(&new_line).count();
     }
 
     // Format or number output
@@ -186,12 +186,12 @@ impl Runnable for ReadCommand {
 }
 
 /// Given [`content`], see how many [`heading`] occurrences there are. (accounts for code fencing)
-pub fn heading_matches(content: &String, heading: &String) -> usize {
+pub fn heading_match_count(content: &String, heading: &String) -> usize {
   let mut heading_occurrences = 0;
   let mut fenced = false;
   let new_line = new_line_type(content);
 
-  for line in content.split(new_line) {
+  for line in content.split(&new_line) {
     let trimmed = line.trim_start();
 
     if trimmed.starts_with("```") {
@@ -206,11 +206,13 @@ pub fn heading_matches(content: &String, heading: &String) -> usize {
   return heading_occurrences;
 }
 
-// Returns content and line off set of content
+/// Returns content and line off set of content
+/// Requires content, heading, and nth (0-indexed)
 pub fn extract_section(
   content: &String,
   heading: &String,
   nth: usize,
+  mut include_heading: bool,
 ) -> Option<(String, RangeInclusive<usize>)> {
   let mut capturing = false;
   let mut result = Vec::new();
@@ -220,7 +222,7 @@ pub fn extract_section(
   let mut fenced = false;
   let new_line = new_line_type(content);
 
-  for (i, line) in content.split(new_line).enumerate() {
+  for (i, line) in content.split(&new_line).enumerate() {
     let trimmed = line.trim_start();
     let hashes = trimmed.chars().take_while(|&c| c == '#').count();
     let is_heading = hashes > 0 && trimmed.chars().nth(hashes) == Some(' ');
@@ -238,6 +240,10 @@ pub fn extract_section(
             capturing = true;
             target_level = hashes;
             line_start = i + 1;
+
+            if !include_heading {
+              line_start = line_start + 1;
+            }
           }
           matches_seen += 1;
         }
@@ -245,6 +251,10 @@ pub fn extract_section(
     }
 
     if capturing {
+      if !include_heading {
+        include_heading = true;
+        continue;
+      }
       result.push(line);
     }
   }
@@ -253,8 +263,8 @@ pub fn extract_section(
     None
   } else {
     Some((
-      result.join(new_line_type(content)),
-      line_start..=result.len(),
+      result.join(&new_line),
+      line_start..=(line_start.saturating_add(result.len()).saturating_sub(1)),
     ))
   }
 }
@@ -267,9 +277,9 @@ fn get_line_slice(text: &str, range: &RangeInclusive<usize>) -> String {
   let new_line = new_line_type(text);
 
   text
-    .split(new_line)
+    .split(&new_line)
     .skip(start)
     .take(count)
     .collect::<Vec<_>>()
-    .join(new_line_type(text))
+    .join(&new_line)
 }
