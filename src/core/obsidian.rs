@@ -6,12 +6,14 @@ use std::{
 
 use log::{debug, info};
 
-use crate::errors::ObiError::{self};
+use crate::core::errors::ObiError;
 
 #[cfg(windows)]
 const OBSIDIAN_BIN: &str = "obsidian.com";
 #[cfg(not(windows))]
 const OBSIDIAN_BIN: &str = "obsidian";
+
+pub struct Obsidian {}
 
 /*
  * Converts clap's GNU style args into Obsidian CLI's bare args.

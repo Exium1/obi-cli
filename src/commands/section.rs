@@ -6,18 +6,24 @@ use similar::TextDiff;
 use crate::{
   cli::Runnable,
   commands::{
-    models::section::{
-      InputValue, SectionCommand, SectionMode, SectionSubCommands, SharedSectionCommand,
+    models::{
+      args::OpenType,
+      section::{
+        InputValue, SectionCommand, SectionMode, SectionSubCommands, SharedSectionCommand,
+      },
     },
     read::{extract_section, heading_match_count},
   },
   core::{
+    errors::ObiError,
     file_path::FilePath,
-    formatting::{Format, SuccessWriteOutput},
+    obsidian::obsidian_open,
+    output::{Format, SuccessWriteOutput},
   },
-  errors::ObiError,
-  util::{new_line_type, read_stdin_content},
-  utils::file::{hash_content, read, read_and_expect_hash, write, write_and_verify_hash},
+  utils::{
+    file::{read_and_expect_hash, read_stdin_content, write_and_verify_hash},
+    formatting::{hash_content, new_line_type},
+  },
 };
 
 impl SectionCommand {
@@ -139,7 +145,11 @@ impl SharedSectionCommand {
       }
     }
 
-    // println!("Running section command in mode: {:?}", mode);
+    // Open in tab or newtab if applicable
+    if let Some(open_type) = self.output.open {
+      obsidian_open(open_type.eq(&OpenType::New), &path_relative)?;
+    }
+
     Ok(())
   }
 }

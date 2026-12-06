@@ -1,6 +1,6 @@
 use crate::{
-  commands::{models::section::SectionCommand, read::ReadCommand, replace::ReplaceCommand},
-  errors::ObiError,
+  commands::models::{read::ReadCommand, replace::ReplaceCommand, section::SectionCommand},
+  core::errors::ObiError,
 };
 use clap::{
   ArgAction::{self, Version},

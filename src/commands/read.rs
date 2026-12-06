@@ -3,82 +3,19 @@ use std::{
   ops::RangeInclusive,
 };
 
-use clap::{ArgAction, Args, Parser};
-
 use crate::{
   cli::Runnable,
-  commands::models::args::NoteArgs,
+  commands::models::read::ReadCommand,
   core::{
+    errors::ObiError,
     file_path::FilePath,
-    formatting::{Format, FormatType, SuccessReadOutput},
+    output::{Format, SuccessReadOutput},
   },
-  errors::ObiError,
-  util::{add_line_numbers, new_line_type, parse_line_range},
-  utils::file::{hash_content, read},
+  utils::{
+    file::read,
+    formatting::{add_line_numbers, hash_content, new_line_type, parse_line_range},
+  },
 };
-
-#[derive(Parser, Debug)]
-#[command(
-  about = "Print a note, or part of one",
-  disable_help_flag = true,
-  disable_version_flag = true
-)]
-pub struct ReadCommand {
-  #[command(flatten)]
-  note: NoteArgs,
-
-  #[command(flatten)]
-  part: PartArgs,
-
-  #[command(flatten)]
-  matching: MatchingArgs,
-
-  #[command(flatten)]
-  output: OutputArgs,
-
-  #[arg(
-    short,
-    long,
-    action = ArgAction::Help,
-    help = "Print help",
-    help_heading = "Other",
-  )]
-  help: Option<bool>,
-}
-
-#[derive(Args, Debug)]
-#[group(multiple = false)]
-#[command(next_help_heading = "Section (only one)")]
-struct PartArgs {
-  /// Only this section, heading included ('# ' prefix required)
-  #[arg(short = 'H', long, value_name = "H")]
-  heading: Option<String>,
-
-  /// Only this line or inclusive range (1-based) (Ex: "14" or "2-7")
-  #[arg(short, long, value_name = "N|N-M")]
-  line: Option<String>,
-}
-
-#[derive(Args, Debug)]
-#[command(next_help_heading = "Matching")]
-struct MatchingArgs {
-  /// Nth section when >1 headings
-  #[arg(long, value_name = "N")]
-  occurrence: Option<usize>,
-}
-
-#[derive(Args, Debug)]
-#[group(multiple = false)]
-#[command(next_help_heading = "Output")]
-struct OutputArgs {
-  /// Print hash, lines, range, content as format
-  #[arg(short, long, value_enum, value_name = "F")]
-  format: Option<FormatType>,
-
-  /// Prefix each line with its line number
-  #[arg(long)]
-  numbered: bool,
-}
 
 impl Runnable for ReadCommand {
   fn run(self) -> Result<(), ObiError> {

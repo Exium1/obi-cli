@@ -1,3 +1,4 @@
+pub mod errors;
 pub mod file_path;
-pub mod formatting;
 pub mod obsidian;
+pub mod output;

@@ -1,94 +1,23 @@
-use clap::{ArgAction, ArgGroup, Args, Parser};
-use serde::Deserialize;
 use similar::TextDiff;
 
 use crate::{
   cli::Runnable,
   commands::models::{
-    args::{NoteArgs, OpenType, OutputArgs, WriteSafetyArgs},
+    args::OpenType,
+    replace::{JSONInput, ReplaceCommand},
     section::InputValue,
   },
   core::{
+    errors::ObiError,
     file_path::FilePath,
-    formatting::{Format, SuccessWriteOutput},
     obsidian::obsidian_open,
+    output::{Format, SuccessWriteOutput},
   },
-  errors::ObiError,
-  util::read_stdin_content,
-  utils::file::{hash_content, read, read_and_expect_hash, write},
+  utils::{
+    file::{read, read_and_expect_hash, read_stdin_content, write},
+    formatting::hash_content,
+  },
 };
-
-#[derive(Parser, Debug)]
-#[command(
-  about = "Replace text in a note",
-  group(
-    ArgGroup::new("matching")
-      .required(false)
-      .args(["occurrence", "all"]),
-  ),
-  disable_help_flag = true,
-  disable_version_flag = true,
-)]
-pub struct ReplaceCommand {
-  #[command(flatten)]
-  text: TextArgs,
-
-  #[command(flatten)]
-  note: NoteArgs,
-
-  #[command(flatten)]
-  matching: MatchingArgs,
-
-  #[command(flatten)]
-  safety: WriteSafetyArgs,
-
-  #[command(flatten)]
-  output: OutputArgs,
-
-  #[arg(
-    short,
-    long,
-    action = ArgAction::Help,
-    help = "Print help",
-    help_heading = "Other",
-  )]
-  help: Option<bool>,
-}
-
-#[derive(Args, Debug)]
-#[command(next_help_heading = "Text")]
-struct TextArgs {
-  /// Old text to be replace. ('-' to use stdin)
-  #[arg(long, value_name = "OLD|-")]
-  old: InputValue,
-
-  /// New text to replace. ('-' to use stdin)
-  #[arg(long, value_name = "NEW|-")]
-  new: InputValue,
-
-  /// Read {"old": "...", "new": "..."} from stdin.
-  #[arg(long = "json-input")]
-  json_input: bool,
-}
-
-#[derive(Args, Debug)]
-#[group(multiple = false)]
-#[command(next_help_heading = "Matching")]
-struct MatchingArgs {
-  /// Select which occurrence of old string to replace
-  #[arg(long, value_name = "N")]
-  occurrence: Option<usize>,
-
-  /// Select all occurrences of the old string to replace
-  #[arg(long)]
-  all: bool,
-}
-
-#[derive(Debug, Deserialize)]
-struct JSONInput {
-  old: String,
-  new: String,
-}
 
 impl Runnable for ReplaceCommand {
   fn run(self) -> Result<(), ObiError> {

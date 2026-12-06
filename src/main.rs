@@ -1,8 +1,6 @@
 mod cli;
 mod commands;
 mod core;
-mod errors;
-mod util;
 mod utils;
 
 use clap::Parser;

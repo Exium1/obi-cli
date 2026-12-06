@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
-use crate::{
-  core::obsidian::{obsidian_file, obsidian_vault},
+use crate::core::{
   errors::ObiError,
+  obsidian::{obsidian_file, obsidian_vault},
 };
 
 pub struct FilePath {

@@ -1,6 +1,6 @@
 use clap::{Args, ValueEnum};
 
-use crate::core::formatting::FormatType;
+use crate::core::output::FormatType;
 
 #[derive(Args, Debug)]
 #[command(next_help_heading = "Note")]
