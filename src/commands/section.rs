@@ -1,7 +1,5 @@
-use std::ops::RangeInclusive;
-
-use log::debug;
 use similar::TextDiff;
+use std::ops::RangeInclusive;
 
 use crate::{
   cli::Runnable,
