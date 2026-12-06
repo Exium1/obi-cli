@@ -46,7 +46,7 @@ pub struct ReplaceCommand {
 #[derive(Args, Debug)]
 #[command(next_help_heading = "Text")]
 pub struct TextArgs {
-  /// Old text to be replace. ('-' to use stdin)
+  /// Old text to be replaced. ('-' to use stdin)
   #[arg(long, value_name = "OLD|-")]
   pub old: InputValue,
 

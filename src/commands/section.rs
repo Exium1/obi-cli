@@ -81,29 +81,15 @@ impl SharedSectionCommand {
       return Err(ObiError::HeadingNotFound(self.heading));
     }
 
-    debug!("read_output: {:?}\n", read_output);
-    debug!("input content: {:?}\n", content);
-    debug!("content: {:?}\n", section_content);
-
     let new_line = new_line_type(&section_content);
-
     let new_section_content = match mode {
       SectionMode::Append => section_content + &new_line + &content,
       SectionMode::Prepend => content + &new_line + &section_content,
       SectionMode::Replace => content,
     };
 
-    debug!(
-      "destination_range: {:?}, len: {:?}\n",
-      destination_range,
-      destination_range.clone().count()
-    );
-    debug!("new_section_content: {:?}\n", new_section_content);
-
     let updated_content = update_by_range(&read_output, &new_section_content, &destination_range);
     let updated_hash = hash_content(&updated_content);
-
-    debug!("updated_content: {:?}\n", updated_content);
 
     // Replace lines with new content
     if !self.safety.dry_run {
