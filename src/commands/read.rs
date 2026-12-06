@@ -13,7 +13,10 @@ use crate::{
   },
   utils::{
     file::read,
-    formatting::{add_line_numbers, hash_content, new_line_type, parse_line_range},
+    formatting::{
+      add_line_numbers, extract_section, get_line_slice, hash_content, heading_match_count,
+      new_line_type, parse_line_range,
+    },
   },
 };
 
@@ -120,103 +123,4 @@ impl Runnable for ReadCommand {
 
     Ok(())
   }
-}
-
-/// Given [`content`], see how many [`heading`] occurrences there are. (accounts for code fencing)
-pub fn heading_match_count(content: &String, heading: &String) -> usize {
-  let mut heading_occurrences = 0;
-  let mut fenced = false;
-  let new_line = new_line_type(content);
-
-  for line in content.split(&new_line) {
-    let trimmed = line.trim_start();
-
-    if trimmed.starts_with("```") {
-      fenced = !fenced;
-    } else if !fenced {
-      if trimmed.starts_with(heading) {
-        heading_occurrences += 1;
-      }
-    }
-  }
-
-  return heading_occurrences;
-}
-
-/// Returns content and line off set of content
-/// Requires content, heading, and nth (0-indexed)
-pub fn extract_section(
-  content: &String,
-  heading: &String,
-  nth: usize,
-  mut include_heading: bool,
-) -> Option<(String, RangeInclusive<usize>)> {
-  let mut capturing = false;
-  let mut result = Vec::new();
-  let mut target_level = 0;
-  let mut matches_seen = 0;
-  let mut line_start = 0;
-  let mut fenced = false;
-  let new_line = new_line_type(content);
-
-  for (i, line) in content.split(&new_line).enumerate() {
-    let trimmed = line.trim_start();
-    let hashes = trimmed.chars().take_while(|&c| c == '#').count();
-    let is_heading = hashes > 0 && trimmed.chars().nth(hashes) == Some(' ');
-
-    if trimmed.starts_with("```") {
-      fenced = !fenced;
-    } else if !fenced {
-      if is_heading {
-        if capturing {
-          if hashes <= target_level {
-            break;
-          }
-        } else if trimmed == heading {
-          if matches_seen == nth {
-            capturing = true;
-            target_level = hashes;
-            line_start = i + 1;
-
-            if !include_heading {
-              line_start = line_start + 1;
-            }
-          }
-          matches_seen += 1;
-        }
-      }
-    }
-
-    if capturing {
-      if !include_heading {
-        include_heading = true;
-        continue;
-      }
-      result.push(line);
-    }
-  }
-
-  if result.is_empty() {
-    None
-  } else {
-    Some((
-      result.join(&new_line),
-      line_start..=(line_start.saturating_add(result.len()).saturating_sub(1)),
-    ))
-  }
-}
-
-// 1 indexed
-fn get_line_slice(text: &str, range: &RangeInclusive<usize>) -> String {
-  let start = range.start() - 1;
-  let end = range.end() - 1;
-  let count = end.saturating_sub(start) + 1;
-  let new_line = new_line_type(text);
-
-  text
-    .split(&new_line)
-    .skip(start)
-    .take(count)
-    .collect::<Vec<_>>()
-    .join(&new_line)
 }

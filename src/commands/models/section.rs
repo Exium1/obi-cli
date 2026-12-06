@@ -13,7 +13,7 @@ enum Mode {
 
 #[derive(Parser, Debug)]
 #[command(
-  about = "Update a section in a note",
+  about = "Update a section in a note by heading",
   disable_help_flag = true,
   disable_version_flag = true,
   disable_help_subcommand = true,

@@ -10,7 +10,7 @@ use crate::{
   core::{
     errors::ObiError,
     file_path::FilePath,
-    obsidian::obsidian_open,
+    obsidian,
     output::{Format, SuccessWriteOutput},
   },
   utils::{
@@ -82,7 +82,7 @@ impl Runnable for ReplaceCommand {
     let read_output = read_and_expect_hash(&path_absolute, self.safety.expected_hash.as_ref())?;
 
     // Get new string with replaced content
-    let updated_content = replace_content(
+    let updated_content = update_by_match(
       &read_output,
       &old,
       &new,
@@ -135,14 +135,14 @@ impl Runnable for ReplaceCommand {
 
     // Open in tab or newtab if applicable
     if let Some(open_type) = self.output.open {
-      obsidian_open(open_type.eq(&OpenType::New), &path_relative)?;
+      obsidian::open(open_type.eq(&OpenType::New), &path_relative)?;
     }
 
     Ok(())
   }
 }
 
-fn replace_content(
+fn update_by_match(
   original: &String,
   old: &String,
   new: &String,

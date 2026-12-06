@@ -8,6 +8,7 @@ use clap::{
 };
 use clap_verbosity_flag::Verbosity;
 
+/// An upgraded Obsidian CLI to provide better read/write precision on your notes.
 #[derive(Parser, Debug)]
 #[command(
   version,

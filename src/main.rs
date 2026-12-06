@@ -8,7 +8,7 @@ use log::error;
 
 use crate::{
   cli::{Cli, Commands, Runnable},
-  core::obsidian::obsidian,
+  core::obsidian,
 };
 use std::process::ExitCode;
 
@@ -23,7 +23,7 @@ fn main() -> ExitCode {
     Commands::Read(cmd) => cmd.run(),
     Commands::Replace(cmd) => cmd.run(),
     Commands::Section(cmd) => cmd.run(),
-    Commands::External(args) => obsidian(args, true).map(|_| ()),
+    Commands::External(args) => obsidian::run(args, true).map(|_| ()),
   };
 
   match result {

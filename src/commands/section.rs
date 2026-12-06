@@ -5,24 +5,21 @@ use similar::TextDiff;
 
 use crate::{
   cli::Runnable,
-  commands::{
-    models::{
-      args::OpenType,
-      section::{
-        InputValue, SectionCommand, SectionMode, SectionSubCommands, SharedSectionCommand,
-      },
-    },
-    read::{extract_section, heading_match_count},
+  commands::models::{
+    args::OpenType,
+    section::{InputValue, SectionCommand, SectionMode, SectionSubCommands, SharedSectionCommand},
   },
   core::{
     errors::ObiError,
     file_path::FilePath,
-    obsidian::obsidian_open,
+    obsidian,
     output::{Format, SuccessWriteOutput},
   },
   utils::{
     file::{read_and_expect_hash, read_stdin_content, write_and_verify_hash},
-    formatting::{hash_content, new_line_type},
+    formatting::{
+      extract_section, hash_content, heading_match_count, new_line_type, update_by_range,
+    },
   },
 };
 
@@ -103,7 +100,7 @@ impl SharedSectionCommand {
     );
     debug!("new_section_content: {:?}\n", new_section_content);
 
-    let updated_content = update_lines(&read_output, &new_section_content, &destination_range);
+    let updated_content = update_by_range(&read_output, &new_section_content, &destination_range);
     let updated_hash = hash_content(&updated_content);
 
     debug!("updated_content: {:?}\n", updated_content);
@@ -147,31 +144,11 @@ impl SharedSectionCommand {
 
     // Open in tab or newtab if applicable
     if let Some(open_type) = self.output.open {
-      obsidian_open(open_type.eq(&OpenType::New), &path_relative)?;
+      obsidian::open(open_type.eq(&OpenType::New), &path_relative)?;
     }
 
     Ok(())
   }
-}
-
-pub fn update_lines(original: &String, content: &String, lines: &RangeInclusive<usize>) -> String {
-  let new_line = new_line_type(original);
-  let mut line_iter = original.split(&new_line);
-
-  let first = line_iter
-    .by_ref()
-    .take(lines.start().clone() - 1)
-    .collect::<Vec<_>>()
-    .join(&new_line);
-
-  let skip_count = lines.clone().count();
-  if skip_count > 0 {
-    line_iter.by_ref().take(skip_count).for_each(drop);
-  }
-
-  let last = line_iter.collect::<Vec<_>>().join(&new_line);
-
-  first + "\n" + content + "\n" + &last
 }
 
 pub fn get_input(input: InputValue, allow_empty: bool) -> Result<String, ObiError> {

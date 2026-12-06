@@ -4,7 +4,7 @@ use crate::{commands::models::args::NoteArgs, core::output::FormatType};
 
 #[derive(Parser, Debug)]
 #[command(
-  about = "Print a note, or part of one",
+  about = "Read a note in full, or by heading / line-range",
   disable_help_flag = true,
   disable_version_flag = true
 )]

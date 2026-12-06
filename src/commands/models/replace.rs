@@ -8,7 +8,7 @@ use crate::commands::models::{
 
 #[derive(Parser, Debug)]
 #[command(
-  about = "Replace text in a note",
+  about = "Replace matched text in a note",
   group(
     ArgGroup::new("matching")
       .required(false)

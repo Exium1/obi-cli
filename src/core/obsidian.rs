@@ -1,10 +1,9 @@
+use log::{debug, info};
 use std::{
   io::{Write, stderr, stdout},
   path::PathBuf,
   process::{Command, Output},
 };
-
-use log::{debug, info};
 
 use crate::core::errors::ObiError;
 
@@ -13,13 +12,29 @@ const OBSIDIAN_BIN: &str = "obsidian.com";
 #[cfg(not(windows))]
 const OBSIDIAN_BIN: &str = "obsidian";
 
-pub struct Obsidian {}
+#[derive(Debug)]
+pub struct NoteMeta {
+  pub path: String,
+  pub name: String,
+  pub extension: String,
+  pub size: u64,
+  pub created: u64,
+  pub modified: u64,
+}
+
+pub struct VaultMeta {
+  pub name: String,
+  pub path: PathBuf,
+  pub files: u64,
+  pub folders: u64,
+  pub size: u64,
+}
 
 /*
  * Converts clap's GNU style args into Obsidian CLI's bare args.
  * Ex: `--key=val` / `--key val` / `--flag` into `key=val` / `flag`
  */
-fn to_obsidian_args(args: Vec<String>) -> Vec<String> {
+fn convert_args(args: Vec<String>) -> Vec<String> {
   debug!("to_obsidian_args: {:?}", args);
 
   let mut out = Vec::new();
@@ -55,13 +70,10 @@ fn to_obsidian_args(args: Vec<String>) -> Vec<String> {
 
 /// Runs the Obsidian CLI and always captures its output.
 /// When `hide_output` is false, the captured output is also echoed to the terminal.
-pub fn obsidian(args: Vec<String>, show_output: bool) -> Result<Output, ObiError> {
+pub fn run(args: Vec<String>, show_output: bool) -> Result<Output, ObiError> {
   info!("> obsidian (show_output: {})", show_output);
 
-  let output = match Command::new(OBSIDIAN_BIN)
-    .args(to_obsidian_args(args))
-    .output()
-  {
+  let output = match Command::new(OBSIDIAN_BIN).args(convert_args(args)).output() {
     Ok(output) => output,
     Err(e) => return Err(ObiError::ObsidianLaunch(e)),
   };
@@ -81,17 +93,19 @@ pub fn obsidian(args: Vec<String>, show_output: bool) -> Result<Output, ObiError
   Ok(output)
 }
 
-#[derive(Debug)]
-pub struct NoteMeta {
-  pub path: String,
-  pub name: String,
-  pub extension: String,
-  pub size: u64,
-  pub created: u64,
-  pub modified: u64,
+pub fn open(newtab: bool, path: &String) -> Result<(), ObiError> {
+  let mut args = vec!["open".to_owned(), format!("path={path}")];
+
+  if newtab {
+    args.push(format!("newtab"));
+  }
+
+  run(args, false)?;
+
+  Ok(())
 }
 
-pub fn obsidian_file(path: Option<&String>, name: Option<&String>) -> Result<NoteMeta, ObiError> {
+pub fn file(path: Option<&String>, name: Option<&String>) -> Result<NoteMeta, ObiError> {
   let mut args = vec!["file".to_owned()];
 
   if let Some(path) = path {
@@ -102,7 +116,7 @@ pub fn obsidian_file(path: Option<&String>, name: Option<&String>) -> Result<Not
     args.push(format!("file={name}"));
   }
 
-  let output_raw = obsidian(args, false)?;
+  let output_raw = run(args, false)?;
   let output = &String::from_utf8_lossy(&output_raw.stdout);
 
   let mut path = None;
@@ -145,17 +159,9 @@ pub fn obsidian_file(path: Option<&String>, name: Option<&String>) -> Result<Not
   })
 }
 
-pub struct VaultMeta {
-  pub name: String,
-  pub path: PathBuf,
-  pub files: u64,
-  pub folders: u64,
-  pub size: u64,
-}
-
-pub fn obsidian_vault() -> Result<VaultMeta, ObiError> {
+pub fn vault() -> Result<VaultMeta, ObiError> {
   let args = vec!["vault".to_owned()];
-  let output_raw = obsidian(args, false)?;
+  let output_raw = run(args, false)?;
   let output = &String::from_utf8_lossy(&output_raw.stdout);
 
   let mut name: Option<String> = None;
@@ -193,16 +199,4 @@ pub fn obsidian_vault() -> Result<VaultMeta, ObiError> {
     folders: folders.ok_or_else(err)?,
     size: size.ok_or_else(err)?,
   })
-}
-
-pub fn obsidian_open(newtab: bool, path: &String) -> Result<(), ObiError> {
-  let mut args = vec!["open".to_owned(), format!("path={path}")];
-
-  if newtab {
-    args.push(format!("newtab"));
-  }
-
-  let _ = obsidian(args, false)?;
-
-  Ok(())
 }
