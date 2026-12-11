@@ -30,6 +30,11 @@ pub fn parse_line_range(l: &String) -> Option<RangeInclusive<usize>> {
   if let Some((start_str, end_str)) = l.split_once('-') {
     let start = start_str.trim().parse::<usize>().ok()?;
     let end = end_str.trim().parse::<usize>().ok()?;
+
+    if end < start {
+      return None;
+    };
+
     Some(start..=end)
   } else {
     let single = l.trim().parse::<usize>().ok()?;
