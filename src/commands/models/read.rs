@@ -48,7 +48,7 @@ pub struct PartArgs {
 #[command(next_help_heading = "Matching")]
 pub struct MatchingArgs {
   /// Nth section when >1 headings
-  #[arg(long, value_name = "N")]
+  #[arg(short = 'N', long, value_name = "N")]
   pub occurrence: Option<usize>,
 
   /// Exclude subsections when matching

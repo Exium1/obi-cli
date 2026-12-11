@@ -14,8 +14,8 @@ pub struct OutlineCommand {
   pub note: NoteArgs,
 
   /// Peek `N` lines after each heading in the outline.
-  // #[arg(long, value_name = "N", default_value_t = 0)]
-  // pub peek: usize,
+  #[arg(long, value_name = "N", default_value_t = 0)]
+  pub peek: u8,
 
   #[command(flatten)]
   pub output: OutputArgs,

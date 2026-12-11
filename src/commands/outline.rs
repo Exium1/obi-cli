@@ -28,7 +28,7 @@ impl Runnable for OutlineCommand {
 
     // Get note contents using absolute path
     let (read_output, hash) = read_and_hash(&path_absolute)?;
-    let headings = outline_content(&read_output);
+    let headings = outline_content(&read_output, self.peek);
 
     if let Some(f) = self.output.format {
       let output = SuccessOutlineOutput::new(&path_relative, hash, headings);
@@ -58,6 +58,11 @@ impl Runnable for OutlineCommand {
           section.occurrence
         );
 
+        if let Some(peeked) = &section.peeked {
+          println!();
+          print!("{0}", peeked);
+        }
+
         if !i.eq(&(headings.len() - 1)) {
           println!();
         }
@@ -75,19 +80,22 @@ impl Runnable for OutlineCommand {
 #[derive(Debug, Serialize)]
 pub struct SectionMeta {
   heading: String,
+  peeked: Option<String>,
   level: u8,
   line_range: RangeInclusive<usize>, // First is line # of section heading
   occurrence: usize,
 }
 
-fn outline_content(content: &String) -> Vec<SectionMeta> {
+fn outline_content(content: &String, peek: u8) -> Vec<SectionMeta> {
   let mut section_meta_list: Vec<SectionMeta> = Vec::new();
   let mut headings_count: HashMap<String, usize> = HashMap::new();
   let mut section_line_start = 1;
   let mut section_line_end = 0;
   let mut fenced = false;
   let mut quoted = false;
+  let mut peeked = 0;
   let new_line = new_line_type(content);
+  let mut peeked_content: Vec<String> = Vec::new();
 
   for (i, line) in content.split(&new_line).enumerate() {
     let trimmed = line.trim_start();
@@ -103,6 +111,10 @@ fn outline_content(content: &String) -> Vec<SectionMeta> {
         // Clean up prev line section's line end
         if let Some(prev) = section_meta_list.last_mut() {
           prev.line_range = section_line_start..=i;
+          if peeked_content.len() > 0 {
+            prev.peeked = Some(peeked_content.join(&new_line));
+            peeked_content = Vec::new();
+          }
         }
 
         *headings_count.entry(trimmed.to_string()).or_insert(0) += 1;
@@ -110,13 +122,22 @@ fn outline_content(content: &String) -> Vec<SectionMeta> {
 
         let section_meta = SectionMeta {
           heading: trimmed.to_string(),
+          peeked: None,
           level: hashes as u8,
           line_range: section_line_start..=section_line_start,
           occurrence: *headings_count.get(trimmed).unwrap_or(&0),
         };
 
         section_meta_list.push(section_meta);
+        peeked = peek + 1;
       }
+    }
+
+    if peeked > 0 {
+      if peeked != peek + 1 {
+        peeked_content.push(line.to_string());
+      }
+      peeked -= 1;
     }
 
     section_line_end = i + 1;
@@ -125,6 +146,9 @@ fn outline_content(content: &String) -> Vec<SectionMeta> {
   // Clean up prev line section's line end
   if let Some(prev) = section_meta_list.last_mut() {
     prev.line_range = section_line_start..=section_line_end;
+    if peeked_content.len() > 0 {
+      prev.peeked = Some(peeked_content.join(&new_line));
+    }
   }
 
   section_meta_list
