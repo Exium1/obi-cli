@@ -1,9 +1,11 @@
-use std::ops::RangeInclusive;
+use std::{fmt::Display, ops::RangeInclusive};
 
 use clap::ValueEnum;
 use derive_new::new;
 use serde::Serialize;
 use serde_with::skip_serializing_none;
+
+use crate::commands::outline::SectionMeta;
 
 #[derive(Debug, Serialize)]
 
@@ -28,8 +30,15 @@ pub struct SuccessReadOutput<'a> {
   hash: String,
   content: &'a String, // Reference since we don't should clone large files
   lines: &'a RangeInclusive<usize>,
-  total_lines: usize,
+  selected_lines: usize,
   outline: Option<OutlineOutput>,
+}
+
+#[derive(Debug, Serialize, new)]
+pub struct SuccessOutlineOutput<'a> {
+  path: &'a String,
+  hash: String,
+  headings: Vec<SectionMeta>,
 }
 
 #[derive(Debug, Serialize, new)]
@@ -64,6 +73,16 @@ impl Format for SuccessReadOutput<'_> {
 }
 
 impl Format for SuccessWriteOutput<'_> {
+  fn format_to(&self, f: &FormatType) -> Option<String> {
+    match f {
+      FormatType::Json => serde_json::to_string_pretty(&self).ok(),
+      FormatType::Yaml => serde_yaml_ng::to_string(&self).ok(),
+      FormatType::Toml => toml::to_string_pretty(&self).ok(),
+    }
+  }
+}
+
+impl Format for SuccessOutlineOutput<'_> {
   fn format_to(&self, f: &FormatType) -> Option<String> {
     match f {
       FormatType::Json => serde_json::to_string_pretty(&self).ok(),

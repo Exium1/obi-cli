@@ -1,5 +1,7 @@
 use crate::{
-  commands::models::{read::ReadCommand, replace::ReplaceCommand, section::SectionCommand},
+  commands::models::{
+    outline::OutlineCommand, read::ReadCommand, replace::ReplaceCommand, section::SectionCommand,
+  },
   core::errors::ObiError,
 };
 use clap::{
@@ -51,6 +53,7 @@ pub enum Commands {
   Read(ReadCommand),
   Replace(ReplaceCommand),
   Section(SectionCommand),
+  Outline(OutlineCommand),
 
   #[command(external_subcommand)]
   External(Vec<String>),

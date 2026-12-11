@@ -78,6 +78,7 @@ pub fn extract_section(
   let mut matches_seen = 0;
   let mut line_start = 0;
   let mut fenced = false;
+  let mut quoted = false;
   let new_line = new_line_type(content);
 
   for (i, line) in content.split(&new_line).enumerate() {
@@ -88,7 +89,9 @@ pub fn extract_section(
     if trimmed.starts_with("```") {
       fenced = !fenced;
     } else if !fenced {
-      if is_heading {
+      if trimmed.starts_with('>') {
+        quoted = !quoted;
+      } else if is_heading {
         if capturing {
           if hashes <= target_level || exclude_subsections {
             break;
