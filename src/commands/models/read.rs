@@ -50,6 +50,10 @@ pub struct MatchingArgs {
   /// Nth section when >1 headings
   #[arg(long, value_name = "N")]
   pub occurrence: Option<usize>,
+
+  /// Exclude subsections when matching
+  #[arg(long = "no-subsections")]
+  pub no_subsections: bool,
 }
 
 #[derive(Args, Debug)]

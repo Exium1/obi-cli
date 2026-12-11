@@ -85,8 +85,12 @@ pub struct SharedSectionCommand {
   pub occurrence: Option<usize>,
 
   /// Section's heading ('# ' prefix required)  
-  #[arg(long, value_name = "H")]
+  #[arg(short = 'H', long, value_name = "H")]
   pub heading: String,
+
+  /// Exclude subsections when matching
+  #[arg(long = "no-subsections")]
+  pub no_subsections: bool,
 
   #[command(flatten)]
   pub note: NoteArgs,

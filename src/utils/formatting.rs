@@ -70,6 +70,7 @@ pub fn extract_section(
   heading: &String,
   nth: usize,
   mut include_heading: bool,
+  exclude_subsections: bool,
 ) -> Option<(String, RangeInclusive<usize>)> {
   let mut capturing = false;
   let mut result = Vec::new();
@@ -89,7 +90,7 @@ pub fn extract_section(
     } else if !fenced {
       if is_heading {
         if capturing {
-          if hashes <= target_level {
+          if hashes <= target_level || exclude_subsections {
             break;
           }
         } else if trimmed == heading {

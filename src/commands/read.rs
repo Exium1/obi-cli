@@ -58,7 +58,13 @@ impl Runnable for ReadCommand {
       // Convert 1 based index to 0 based
       let nth_occurrence = self.matching.occurrence.unwrap_or(1).saturating_sub(1);
 
-      if let Some((section, lr)) = extract_section(&file_content, &heading, nth_occurrence, true) {
+      if let Some((section, lr)) = extract_section(
+        &file_content,
+        &heading,
+        nth_occurrence,
+        true,
+        self.matching.no_subsections,
+      ) {
         owned_section = section;
         parsed_content = &owned_section;
         line_range = lr;

@@ -71,8 +71,13 @@ impl SharedSectionCommand {
     let section_content: String;
     let destination_range: RangeInclusive<usize>;
 
-    if let Some((section, lr)) = extract_section(&read_output, &self.heading, nth_occurrence, false)
-    {
+    if let Some((section, lr)) = extract_section(
+      &read_output,
+      &self.heading,
+      nth_occurrence,
+      false,
+      self.no_subsections,
+    ) {
       section_content = section;
       destination_range = lr;
     } else {
