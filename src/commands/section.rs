@@ -51,7 +51,8 @@ impl SharedSectionCommand {
     } = FilePath::new(self.note.path.as_ref(), self.note.name.as_ref())?;
 
     // Fetch content from note file & check expected hash
-    let read_output = read_and_expect_hash(&path_absolute, self.safety.expected_hash.as_ref())?;
+    let (read_output, hash_old) =
+      read_and_expect_hash(&path_absolute, self.safety.expected_hash.as_ref())?;
 
     // Verify heading match count is valid
     let matches = heading_match_count(&read_output, &self.heading);
@@ -107,12 +108,17 @@ impl SharedSectionCommand {
         .unified_diff()
         .context_radius(self.safety.context) // Hides all unchanged lines
         .to_string();
+      let hash_output = if self.safety.dry_run {
+        hash_old
+      } else {
+        updated_hash
+      };
 
       if let Some(f) = self.output.format {
         let write_output = SuccessWriteOutput::new(
           "ok".to_string(),
           &path_relative,
-          updated_hash,
+          hash_output,
           "section".to_string(),
           self.safety.dry_run,
           diff_output,

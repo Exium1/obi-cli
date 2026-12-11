@@ -59,7 +59,8 @@ impl Runnable for ReplaceCommand {
     } = FilePath::new(self.note.path.as_ref(), self.note.name.as_ref())?;
 
     // Get note contents using absolute path
-    let read_output = read_and_expect_hash(&path_absolute, self.safety.expected_hash.as_ref())?;
+    let (read_output, hash_old) =
+      read_and_expect_hash(&path_absolute, self.safety.expected_hash.as_ref())?;
 
     // Get new string with replaced content
     let updated_content = update_by_match(
@@ -89,12 +90,17 @@ impl Runnable for ReplaceCommand {
         .unified_diff()
         .context_radius(self.safety.context) // Hides all unchanged lines
         .to_string();
+      let hash_output = if self.safety.dry_run {
+        hash_old
+      } else {
+        hash_new
+      };
 
       if let Some(f) = self.output.format {
         let write_output = SuccessWriteOutput::new(
           "ok".to_string(),
           &path_relative,
-          hash_new,
+          hash_output,
           "replace".to_string(),
           self.safety.dry_run,
           diff_output,

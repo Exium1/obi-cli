@@ -20,15 +20,15 @@ pub fn read(path: &Path) -> Result<String, ObiError> {
 pub fn read_and_expect_hash(
   path: &Path,
   expected_hash: Option<&String>,
-) -> Result<String, ObiError> {
+) -> Result<(String, String), ObiError> {
   let file_content = read(path)?;
-  let hash = hash_content(&file_content);
+  let hash_old = hash_content(&file_content);
 
-  if expected_hash.is_some() && expected_hash != Some(&hash) {
-    return Err(ObiError::ContentHashUnexpected(hash));
+  if expected_hash.is_some() && expected_hash != Some(&hash_old) {
+    return Err(ObiError::ContentHashUnexpected(hash_old));
   }
 
-  Ok(file_content)
+  Ok((file_content, hash_old))
 }
 
 /// Read from path and return both content & hash
