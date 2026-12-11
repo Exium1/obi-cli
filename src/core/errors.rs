@@ -39,6 +39,12 @@ pub enum ObiError {
   #[error("anchor {anchor:?} matches {count} times; use --all or a more specific anchor")]
   AnchorAmbiguous { anchor: String, count: usize },
 
+  #[error("anchor {anchor:?} matches {count} times; use a more specific anchor")]
+  AnchorAmbiguousNoAllFlag { anchor: String, count: usize },
+
+  #[error("occurrence {n:?} out of range ({matches:?} matches)")]
+  MatchOutOfRange { n: usize, matches: usize },
+
   // CONFLICT (6)
   #[error("content hash was different from expected; current note has hash: {0:?}")]
   ContentHashUnexpected(String),
@@ -84,7 +90,9 @@ impl ObiError {
       | Self::ReadStdin(_) => 2,
       Self::ObsidianNoActiveFile() => 3,
       Self::AnchorNotFound() | Self::HeadingNotFound(_) => 4,
-      Self::AnchorAmbiguous { .. } => 5,
+      Self::AnchorAmbiguous { .. }
+      | Self::AnchorAmbiguousNoAllFlag { .. }
+      | Self::MatchOutOfRange { .. } => 5,
       Self::ContentHashUnexpected(_) => 6,
       Self::ContentIsEmpty() => 8,
       Self::ObsidianLaunch(_)

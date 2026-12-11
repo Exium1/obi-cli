@@ -43,12 +43,15 @@ impl Runnable for ReadCommand {
 
       if matches == 0 {
         return Err(ObiError::AnchorNotFound());
-      } else if matches > 1 && self.matching.occurrence.is_none()
-        || matches < self.matching.occurrence.unwrap_or(1)
-      {
-        return Err(ObiError::AnchorAmbiguous {
+      } else if matches > 1 && self.matching.occurrence.is_none() {
+        return Err(ObiError::AnchorAmbiguousNoAllFlag {
           anchor: heading,
           count: matches,
+        });
+      } else if matches < self.matching.occurrence.unwrap_or(1) {
+        return Err(ObiError::MatchOutOfRange {
+          n: self.matching.occurrence.unwrap_or(1),
+          matches: matches,
         });
       }
 
