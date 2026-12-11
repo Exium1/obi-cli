@@ -12,7 +12,7 @@ const OBSIDIAN_BIN: &str = "obsidian.com";
 #[cfg(not(windows))]
 const OBSIDIAN_BIN: &str = "obsidian";
 
-#[derive(Debug)]
+#[allow(dead_code)]
 pub struct NoteMeta {
   pub path: String,
   pub name: String,
@@ -22,6 +22,7 @@ pub struct NoteMeta {
   pub modified: u64,
 }
 
+#[allow(dead_code)]
 pub struct VaultMeta {
   pub name: String,
   pub path: PathBuf,

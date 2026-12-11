@@ -1,6 +1,6 @@
 use clap::{ArgAction, Parser};
 
-use crate::commands::models::args::{NoteArgs, OutputArgs};
+use crate::commands::models::args::NoteArgs;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -12,9 +12,6 @@ use crate::commands::models::args::{NoteArgs, OutputArgs};
 pub struct HashCommand {
   #[command(flatten)]
   pub note: NoteArgs,
-
-  #[command(flatten)]
-  pub output: OutputArgs,
 
   #[arg(
     short,
