@@ -16,6 +16,7 @@ use crate::commands::models::{
   ),
   disable_help_flag = true,
   disable_version_flag = true,
+  override_usage = "obi replace (--old <OLD|-> --new <NEW|-> | --json-input) [OPTIONS]"
 )]
 pub struct ReplaceCommand {
   #[command(flatten)]
@@ -39,6 +40,7 @@ pub struct ReplaceCommand {
     action = ArgAction::Help,
     help = "Print help",
     help_heading = "Other",
+    
   )]
   help: Option<bool>,
 }
@@ -47,15 +49,15 @@ pub struct ReplaceCommand {
 #[command(next_help_heading = "Text")]
 pub struct TextArgs {
   /// Old text to be replaced. ('-' to use stdin)
-  #[arg(long, value_name = "OLD|-")]
-  pub old: InputValue,
+  #[arg(long, value_name = "OLD|-", required_unless_present = "json_input")]
+  pub old: Option<InputValue>,
 
   /// New text to replace. ('-' to use stdin)
-  #[arg(long, value_name = "NEW|-")]
-  pub new: InputValue,
+  #[arg(long, value_name = "NEW|-", required_unless_present = "json_input")]
+  pub new: Option<InputValue>,
 
   /// Read {"old": "...", "new": "..."} from stdin.
-  #[arg(long = "json-input")]
+  #[arg(long = "json-input", conflicts_with_all = ["old", "new"])]
   pub json_input: bool,
 }
 

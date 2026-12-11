@@ -21,46 +21,26 @@ use crate::{
 
 impl Runnable for ReplaceCommand {
   fn run(self) -> Result<(), ObiError> {
-    // Read stdin if required
-    let stdin: String =
-      if self.text.old.eq(&InputValue::Dash) || self.text.new.eq(&InputValue::Dash) {
-        if self.text.old.eq(&InputValue::Dash)
-          && self.text.new.eq(&InputValue::Dash)
-          && !self.text.json_input
-        {
-          return Err(ObiError::JSONInputInvalid());
-        }
-        read_stdin_content()?
-      } else {
-        "".to_string()
+    let old: String;
+    let new: String;
+
+    if self.text.json_input {
+      let stdin = read_stdin_content()?;
+      let json_input: JSONInput = match serde_json::from_str(stdin.as_str()) {
+        Ok(json) => json,
+        Err(_) => return Err(ObiError::JSONInputInvalid()),
       };
 
-    // Convert from json input if required
-    let json_input: Option<JSONInput> = if self.text.json_input {
-      match serde_json::from_str(stdin.as_str()) {
-        Ok(json) => Some(json),
-        Err(_) => return Err(ObiError::JSONInputInvalid()),
-      }
+      old = json_input.old;
+      new = json_input.new;
     } else {
-      None
-    };
-
-    // Form `old` and `new`
-    let old: &String = match &self.text.old {
-      InputValue::Dash => match &json_input {
-        Some(i) => &i.old,
-        None => &stdin,
-      },
-      InputValue::Text(s) => &s,
-    };
-
-    let new: &String = match &self.text.new {
-      InputValue::Dash => match &json_input {
-        Some(i) => &i.new,
-        None => &stdin,
-      },
-      InputValue::Text(s) => &s,
-    };
+      (old, new) = match (self.text.old, self.text.new) {
+        (Some(InputValue::Dash), Some(InputValue::Text(new_s))) => (read_stdin_content()?, new_s),
+        (Some(InputValue::Text(old_s)), Some(InputValue::Dash)) => (old_s, read_stdin_content()?),
+        (Some(InputValue::Text(old_s)), Some(InputValue::Text(new_s))) => (old_s, new_s),
+        _ => return Err(ObiError::JSONInputInvalid()),
+      };
+    }
 
     // Check if old is empty
     if old.is_empty() {
