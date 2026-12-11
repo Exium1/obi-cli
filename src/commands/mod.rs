@@ -1,3 +1,4 @@
+pub mod hash;
 pub mod models;
 pub mod outline;
 pub mod read;

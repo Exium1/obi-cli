@@ -1,4 +1,9 @@
-use std::{cmp, collections::HashMap, ops::RangeInclusive};
+use std::{
+  cmp,
+  collections::HashMap,
+  io::{self, IsTerminal},
+  ops::RangeInclusive,
+};
 
 use serde::Serialize;
 
@@ -29,7 +34,7 @@ impl Runnable for OutlineCommand {
       let output = SuccessOutlineOutput::new(&path_relative, hash, headings);
 
       if let Some(output_formatted) = output.format_to(&f) {
-        println!("{:}", output_formatted);
+        print!("{:}", output_formatted);
       } else {
         return Err(ObiError::OutputFormatFailure(
           format!("{:?}", f),
@@ -44,15 +49,23 @@ impl Runnable for OutlineCommand {
 
       width = cmp::min(width, 100);
 
-      for section in headings {
-        println!(
-          "{0:<width$}\t [L{1}-{2}] ({3})",
+      for (i, section) in headings.iter().enumerate() {
+        print!(
+          "{0:<width$}\t({3}) [L{1}-{2}]",
           section.heading,
           section.line_range.start(),
           section.line_range.end(),
           section.occurrence
         );
+
+        if !i.eq(&(headings.len() - 1)) {
+          println!();
+        }
       }
+    }
+
+    if io::stdout().is_terminal() {
+      println!(); // Adds a newline only in an interactive terminal
     }
 
     Ok(())

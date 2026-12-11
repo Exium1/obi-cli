@@ -24,6 +24,7 @@ fn main() -> ExitCode {
     Commands::Replace(cmd) => cmd.run(),
     Commands::Section(cmd) => cmd.run(),
     Commands::Outline(cmd) => cmd.run(),
+    Commands::Hash(cmd) => cmd.run(),
     Commands::External(args) => obsidian::run(args, true).map(|_| ()),
   };
 
