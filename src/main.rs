@@ -16,6 +16,7 @@ fn main() -> ExitCode {
   let cli: Cli = Cli::parse();
 
   env_logger::Builder::new()
+    .format_timestamp(None)
     .filter_level(cli.verbose.log_level_filter())
     .init();
 

@@ -8,7 +8,7 @@ use crate::{
   commands::models::read::ReadCommand,
   core::{
     errors::ObiError,
-    file_path::FilePath,
+    note_path::NotePath,
     output::{Format, SuccessReadOutput},
   },
   utils::{
@@ -23,10 +23,11 @@ use crate::{
 impl Runnable for ReadCommand {
   fn run(self) -> Result<(), ObiError> {
     // Get file paths
-    let FilePath {
+    let NotePath {
+      name: _,
       relative: path_relative,
       absolute: path_absolute,
-    } = FilePath::new(self.note.path.as_ref(), self.note.name.as_ref())?;
+    } = self.note.parse()?;
 
     // Fetch content
     let file_content = read(&path_absolute)?;

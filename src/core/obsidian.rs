@@ -120,8 +120,8 @@ pub fn file(path: Option<&String>, name: Option<&String>) -> Result<NoteMeta, Ob
   let output_raw = run(args, false)?;
   let output = &String::from_utf8_lossy(&output_raw.stdout);
 
-  let mut path = None;
-  let mut name = None;
+  let mut path_parse = None;
+  let mut name_parse = None;
   let mut extension = None;
   let mut size = None;
   let mut created = None;
@@ -131,6 +131,14 @@ pub fn file(path: Option<&String>, name: Option<&String>) -> Result<NoteMeta, Ob
     return Err(ObiError::ObsidianNoActiveFile());
   }
 
+  if output.starts_with("Error: File") {
+    return Err(ObiError::ObsidianNoteNotFound(format!(
+      "File wasn't found with name: \"{0}\" and/or path: \"{1}\"",
+      name.unwrap_or(&"".to_string()),
+      path.unwrap_or(&"".to_string())
+    ))); // TODO update to say file with name / path not found
+  }
+
   for line in output.lines() {
     let Some((key, val)) = line.trim().split_once(char::is_whitespace) else {
       continue;
@@ -138,8 +146,8 @@ pub fn file(path: Option<&String>, name: Option<&String>) -> Result<NoteMeta, Ob
     let val = val.trim_start();
 
     match key {
-      "path" => path = Some(val.to_owned()),
-      "name" => name = Some(val.to_owned()),
+      "path" => path_parse = Some(val.to_owned()),
+      "name" => name_parse = Some(val.to_owned()),
       "extension" => extension = Some(val.to_owned()),
       "size" => size = val.parse().ok(),
       "created" => created = val.parse().ok(),
@@ -151,8 +159,8 @@ pub fn file(path: Option<&String>, name: Option<&String>) -> Result<NoteMeta, Ob
   let err = || ObiError::ObsidianOutputUnexpected("missing or invalid field".into());
 
   Ok(NoteMeta {
-    path: path.ok_or_else(err)?,
-    name: name.ok_or_else(err)?,
+    path: path_parse.ok_or_else(err)?,
+    name: name_parse.ok_or_else(err)?,
     extension: extension.ok_or_else(err)?,
     size: size.ok_or_else(err)?,
     created: created.ok_or_else(err)?,
