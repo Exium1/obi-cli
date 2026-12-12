@@ -1,5 +1,6 @@
 use std::ops::RangeInclusive;
 
+use similar::TextDiff;
 use xxhash_rust::xxh3::xxh3_128;
 
 pub fn hash_content(text: &String) -> String {
@@ -17,10 +18,12 @@ pub fn new_line_type(text: &str) -> String {
 
 pub fn add_line_numbers(input: &str, offset: &usize) -> String {
   let new_line = new_line_type(input);
+  let width = input.lines().count().to_string().chars().count(); // Rough count
+
   input
     .split(&new_line)
     .enumerate()
-    .map(|(i, line)| format!("{:>2}: {}", i + offset, line))
+    .map(|(i, line)| format!("{:>width$}: {}", i + offset, line))
     .collect::<Vec<_>>()
     .join(&new_line)
 }
@@ -70,7 +73,7 @@ pub fn extract_section(
   heading: &String,
   nth: usize,
   mut include_heading: bool,
-  exclude_subsections: bool,
+  include_subsections: bool,
 ) -> Option<(String, RangeInclusive<usize>)> {
   let mut capturing = false;
   let mut result = Vec::new();
@@ -93,7 +96,7 @@ pub fn extract_section(
         quoted = !quoted;
       } else if is_heading {
         if capturing {
-          if hashes <= target_level || exclude_subsections {
+          if hashes <= target_level || !include_subsections {
             break;
           }
         } else if trimmed == heading {
@@ -168,4 +171,11 @@ pub fn update_by_range(
   let last = line_iter.collect::<Vec<_>>().join(&new_line);
 
   first + "\n" + content + "\n" + &last
+}
+
+pub fn diff_string(old: &String, new: &String) -> String {
+  TextDiff::from_lines(old, new)
+    .unified_diff()
+    .context_radius(2) // Hides all unchanged lines
+    .to_string()
 }

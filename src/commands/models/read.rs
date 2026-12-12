@@ -51,9 +51,9 @@ pub struct MatchingArgs {
   #[arg(short = 'N', long, value_name = "N")]
   pub occurrence: Option<usize>,
 
-  /// Exclude subsections when matching
-  #[arg(long = "no-subsections")]
-  pub no_subsections: bool,
+  /// Include subsections when matching
+  #[arg(long = "subsections")]
+  pub subsections: bool,
 }
 
 #[derive(Args, Debug)]

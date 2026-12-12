@@ -1,5 +1,4 @@
 use clap::{Args, ValueEnum};
-use similar::TextDiff;
 use std::path::PathBuf;
 
 use crate::core::output::FormatType;
@@ -15,7 +14,7 @@ pub struct NoteArgs {
   #[arg(short, long)]
   pub path: Option<String>,
 
-  /// Path of vault
+  /// Path of vault (if Obsidian is closed)
   #[arg(long)]
   pub vault: Option<PathBuf>,
 }
@@ -34,19 +33,6 @@ pub struct WriteSafetyArgs {
   /// Show diff without writing to note
   #[arg(long = "dry-run")]
   pub dry_run: bool,
-
-  /// Context lines in diff
-  #[arg(long, default_value_t = 3, value_name = "N")]
-  pub context: usize,
-}
-
-impl WriteSafetyArgs {
-  pub fn diff_string(&self, old: &String, new: &String) -> String {
-    TextDiff::from_lines(old, new)
-      .unified_diff()
-      .context_radius(self.context) // Hides all unchanged lines
-      .to_string()
-  }
 }
 
 #[derive(ValueEnum, Clone, Debug, PartialEq, Eq)]

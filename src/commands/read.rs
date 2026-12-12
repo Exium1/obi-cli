@@ -64,7 +64,7 @@ impl Runnable for ReadCommand {
         &heading,
         nth_occurrence,
         true,
-        self.matching.no_subsections,
+        self.matching.subsections,
       ) {
         owned_section = section;
         parsed_content = &owned_section;

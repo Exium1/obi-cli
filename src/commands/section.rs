@@ -15,7 +15,8 @@ use crate::{
   utils::{
     file::{read_and_expect_hash, read_stdin_content, write_and_verify_hash},
     formatting::{
-      extract_section, hash_content, heading_match_count, new_line_type, update_by_range,
+      diff_string, extract_section, hash_content, heading_match_count, new_line_type,
+      update_by_range,
     },
   },
 };
@@ -77,7 +78,7 @@ impl SharedSectionCommand {
       &self.heading,
       nth_occurrence,
       false,
-      self.no_subsections,
+      self.subsections,
     ) {
       section_content = section;
       destination_range = lr;
@@ -102,7 +103,7 @@ impl SharedSectionCommand {
 
     // Create diff only if it will be displayed.
     if self.output.format.is_some() || self.safety.dry_run {
-      let diff_output = self.safety.diff_string(&read_output, &updated_content);
+      let diff_output = diff_string(&read_output, &updated_content);
       let hash_output = if self.safety.dry_run {
         hash_old
       } else {
