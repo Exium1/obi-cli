@@ -19,14 +19,6 @@ pub struct NotePath {
   pub absolute: PathBuf,
 }
 
-impl TryFrom<NoteArgs> for NotePath {
-  type Error = ObiError;
-
-  fn try_from(args: NoteArgs) -> Result<Self, Self::Error> {
-    NotePath::new(args.name.as_ref(), args.path.as_ref(), args.vault.as_ref())
-  }
-}
-
 impl NotePath {
   /// Create a sanitized and safe note path
   pub fn new(
@@ -104,5 +96,13 @@ impl NotePath {
       relative: relative.clone(),
       absolute,
     })
+  }
+}
+
+impl TryFrom<NoteArgs> for NotePath {
+  type Error = ObiError;
+
+  fn try_from(args: NoteArgs) -> Result<Self, Self::Error> {
+    NotePath::new(args.name.as_ref(), args.path.as_ref(), args.vault.as_ref())
   }
 }
