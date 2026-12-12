@@ -1,8 +1,7 @@
+use clap::{Args, ValueEnum};
 use std::path::PathBuf;
 
-use clap::{Args, ValueEnum};
-
-use crate::core::{errors::ObiError, note_path::NotePath, output::FormatType};
+use crate::core::output::FormatType;
 
 #[derive(Args, Debug)]
 #[command(next_help_heading = "Note")]
@@ -19,33 +18,6 @@ pub struct NoteArgs {
   #[arg(long)]
   pub vault: Option<PathBuf>,
 }
-
-impl NoteArgs {
-  pub fn parse(self) -> Result<NotePath, ObiError> {
-    NotePath::new(self.name.as_ref(), self.path.as_ref(), self.vault.as_ref())
-  }
-}
-
-// fn validate_markdown(s: &str) -> Result<PathBuf, ObiError> {
-//   let path = PathBuf::from(s);
-//   if path.extension().and_then(|ext| ext.to_str()) == Some("md") {
-//     Ok(path)
-//   } else {
-//     Err(ObiError::ObsidianMissingVault())
-//   }
-// }
-
-// fn validate_vault_path(s: &str) -> Result<PathBuf, ObiError> {
-//   match PathBuf::from(s).join(".obsidian/app.json").canonicalize() {
-//     Ok(p) => Ok(p),
-//     Err(_) => {
-//       return Err(ObiError::ObsidianNoteNotFound(format!(
-//         "vault path {:?} is not an obsidian vault",
-//         s
-//       )));
-//     }
-//   }
-// }
 
 #[derive(Args, Debug)]
 #[command(next_help_heading = "Safety")]

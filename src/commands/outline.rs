@@ -12,7 +12,7 @@ use crate::{
   commands::models::outline::OutlineCommand,
   core::{
     errors::ObiError,
-    file_path::FilePath,
+    note_path::NotePath,
     output::{Format, SuccessOutlineOutput},
   },
   utils::{file::read_and_hash, formatting::new_line_type},
@@ -21,10 +21,11 @@ use crate::{
 impl Runnable for OutlineCommand {
   fn run(self) -> Result<(), ObiError> {
     // Get file paths
-    let FilePath {
+    let NotePath {
+      name: _,
       relative: path_relative,
       absolute: path_absolute,
-    } = FilePath::new(self.note.path.as_ref(), self.note.name.as_ref())?;
+    } = self.note.try_into()?;
 
     // Get note contents using absolute path
     let (read_output, hash) = read_and_hash(&path_absolute)?;

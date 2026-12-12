@@ -9,7 +9,7 @@ use crate::{
   },
   core::{
     errors::ObiError,
-    file_path::FilePath,
+    note_path::NotePath,
     obsidian,
     output::{Format, SuccessWriteOutput},
   },
@@ -45,10 +45,11 @@ impl SharedSectionCommand {
     let content = get_input(self.content, self.safety.allow_empty)?;
 
     // Get file paths
-    let FilePath {
+    let NotePath {
+      name: _,
       relative: path_relative,
       absolute: path_absolute,
-    } = FilePath::new(self.note.path.as_ref(), self.note.name.as_ref())?;
+    } = self.note.try_into()?;
 
     // Fetch content from note file & check expected hash
     let (read_output, hash_old) =

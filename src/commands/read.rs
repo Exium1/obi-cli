@@ -27,7 +27,7 @@ impl Runnable for ReadCommand {
       name: _,
       relative: path_relative,
       absolute: path_absolute,
-    } = self.note.parse()?;
+    } = self.note.try_into()?;
 
     // Fetch content
     let file_content = read(&path_absolute)?;

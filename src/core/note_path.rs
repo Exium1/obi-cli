@@ -1,7 +1,10 @@
 use log::info;
 use std::path::PathBuf;
 
-use crate::core::{errors::ObiError, obsidian};
+use crate::{
+  commands::models::args::NoteArgs,
+  core::{errors::ObiError, obsidian},
+};
 
 /// Parsed and sanitized note path
 pub struct NotePath {
@@ -16,6 +19,14 @@ pub struct NotePath {
   pub absolute: PathBuf,
 }
 
+impl TryFrom<NoteArgs> for NotePath {
+  type Error = ObiError;
+
+  fn try_from(args: NoteArgs) -> Result<Self, Self::Error> {
+    NotePath::new(args.name.as_ref(), args.path.as_ref(), args.vault.as_ref())
+  }
+}
+
 impl NotePath {
   /// Create a sanitized and safe note path
   pub fn new(
@@ -28,11 +39,13 @@ impl NotePath {
       None => obsidian::vault()?.path,
     };
 
+    // Confirm vault path is an actual obsidian vault
     if vault.join(".obsidian/app.json").canonicalize().is_err() {
       return Err(ObiError::ObsidianNoteNotFound(format!(
         "vault path {:?} is not an obsidian vault",
         vault
       )));
+      // TODO: update error for non vault path
     }
 
     let relative = match note_path {

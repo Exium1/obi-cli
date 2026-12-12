@@ -9,7 +9,7 @@ use crate::{
   },
   core::{
     errors::ObiError,
-    file_path::FilePath,
+    note_path::NotePath,
     obsidian,
     output::{Format, SuccessWriteOutput},
   },
@@ -53,10 +53,11 @@ impl Runnable for ReplaceCommand {
     }
 
     // Get vault path and target file path (defaults to active)
-    let FilePath {
+    let NotePath {
+      name: _,
       relative: path_relative,
       absolute: path_absolute,
-    } = FilePath::new(self.note.path.as_ref(), self.note.name.as_ref())?;
+    } = self.note.try_into()?;
 
     // Get note contents using absolute path
     let (read_output, hash_old) =

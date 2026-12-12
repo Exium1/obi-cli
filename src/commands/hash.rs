@@ -3,17 +3,18 @@ use std::io::{self, IsTerminal};
 use crate::{
   cli::Runnable,
   commands::models::hash::HashCommand,
-  core::{errors::ObiError, file_path::FilePath},
+  core::{errors::ObiError, note_path::NotePath},
   utils::file::read_and_hash,
 };
 
 impl Runnable for HashCommand {
   fn run(self) -> Result<(), ObiError> {
     // Get file paths
-    let FilePath {
+    let NotePath {
+      name: _,
       relative: _,
       absolute: path_absolute,
-    } = FilePath::new(self.note.path.as_ref(), self.note.name.as_ref())?;
+    } = self.note.try_into()?;
 
     let (_, hash) = read_and_hash(&path_absolute)?;
 
