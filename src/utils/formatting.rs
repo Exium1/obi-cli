@@ -50,11 +50,13 @@ pub fn heading_match_count(content: &String, heading: &String) -> usize {
 
   for line in content.split(&new_line) {
     let trimmed = line.trim_start();
+    let hashes = trimmed.chars().take_while(|&c| c == '#').count();
+    let is_heading = hashes > 0 && trimmed.chars().nth(hashes) == Some(' ');
 
     if trimmed.starts_with("```") {
       fenced = !fenced;
     } else if !fenced {
-      if trimmed.starts_with(heading) {
+      if is_heading {
         heading_occurrences += 1;
       }
     }
