@@ -1,5 +1,3 @@
-use similar::TextDiff;
-
 use crate::{
   cli::Runnable,
   commands::models::{
@@ -85,12 +83,7 @@ impl Runnable for ReplaceCommand {
 
     // Create diff only if it will be displayed.
     if self.output.format.is_some() || self.safety.dry_run {
-      // Generate diff
-      let diff = TextDiff::from_lines(&read_output, &updated_content);
-      let diff_output = diff
-        .unified_diff()
-        .context_radius(self.safety.context) // Hides all unchanged lines
-        .to_string();
+      let diff_output = self.safety.diff_string(&read_output, &updated_content);
       let hash_output = if self.safety.dry_run {
         hash_old
       } else {

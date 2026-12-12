@@ -1,4 +1,3 @@
-use similar::TextDiff;
 use std::ops::RangeInclusive;
 
 use crate::{
@@ -103,9 +102,7 @@ impl SharedSectionCommand {
 
     // Create diff only if it will be displayed.
     if self.output.format.is_some() || self.safety.dry_run {
-      // Generate diff
       let diff_output = self.safety.diff_string(&read_output, &updated_content);
-
       let hash_output = if self.safety.dry_run {
         hash_old
       } else {

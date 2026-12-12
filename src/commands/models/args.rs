@@ -1,6 +1,6 @@
 use clap::{Args, ValueEnum};
-use similar::{ChangeTag, TextDiff};
-use std::{fmt::Write, path::PathBuf};
+use similar::TextDiff;
+use std::path::PathBuf;
 
 use crate::core::output::FormatType;
 
@@ -42,37 +42,10 @@ pub struct WriteSafetyArgs {
 
 impl WriteSafetyArgs {
   pub fn diff_string(&self, old: &String, new: &String) -> String {
-    let diff = TextDiff::from_lines(old, new);
-    let mut results: Vec<String> = Vec::new();
-
-    for (idx, group) in diff.grouped_ops(self.context).iter().enumerate() {
-      if idx > 0 {
-        results.push(format!("--- | --- | ...")); // Separator between hunks
-      }
-
-      for op in group {
-        for change in diff.iter_changes(op) {
-          let sign = match change.tag() {
-            ChangeTag::Delete => "-",
-            ChangeTag::Insert => "+",
-            ChangeTag::Equal => " ",
-          };
-
-          let old_line = change
-            .old_index()
-            .map(|i| format!("{:>3}", i + 1))
-            .unwrap_or_else(|| "   ".to_string());
-          let new_line = change
-            .new_index()
-            .map(|i| format!("{:>3}", i + 1))
-            .unwrap_or_else(|| "   ".to_string());
-
-          results.push(format!("{} | {} | {}{}", old_line, new_line, sign, change));
-        }
-      }
-    }
-
-    results.join("")
+    TextDiff::from_lines(old, new)
+      .unified_diff()
+      .context_radius(self.context) // Hides all unchanged lines
+      .to_string()
   }
 }
 
