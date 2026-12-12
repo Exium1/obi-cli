@@ -22,7 +22,6 @@ impl Runnable for OutlineCommand {
   fn run(self) -> Result<(), ObiError> {
     // Get file paths
     let NotePath {
-      name: _,
       relative: path_relative,
       absolute: path_absolute,
     } = self.note.try_into()?;

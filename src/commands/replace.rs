@@ -12,7 +12,7 @@ use crate::{
     output::{Format, SuccessWriteOutput},
   },
   utils::{
-    file::{read, read_and_expect_hash, read_stdin_content, write},
+    file::{read, read_and_expect_hash, read_stdin_content, write, write_and_verify_hash},
     formatting::{diff_string, hash_content},
   },
 };
@@ -52,7 +52,6 @@ impl Runnable for ReplaceCommand {
 
     // Get vault path and target file path (defaults to active)
     let NotePath {
-      name: _,
       relative: path_relative,
       absolute: path_absolute,
     } = self.note.try_into()?;
@@ -69,16 +68,11 @@ impl Runnable for ReplaceCommand {
       self.matching.occurrence,
       self.matching.all,
     )?;
-    let hash_new = hash_content(&updated_content);
+    let updated_hash = hash_content(&updated_content);
 
     // If dry run, format output
     if !self.safety.dry_run {
-      // Write
-      write(&path_absolute, &updated_content)?;
-      let verify_write = read(&path_absolute)?;
-      if hash_new != hash_content(&verify_write) {
-        return Err(ObiError::ContentHashUnexpected(hash_new));
-      }
+      write_and_verify_hash(&path_absolute, &updated_content, &updated_hash)?;
     }
 
     // Create diff only if it will be displayed.
@@ -87,7 +81,7 @@ impl Runnable for ReplaceCommand {
       let hash_output = if self.safety.dry_run {
         hash_old
       } else {
-        hash_new
+        updated_hash
       };
 
       if let Some(f) = self.output.format {

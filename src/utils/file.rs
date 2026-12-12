@@ -9,8 +9,9 @@ use crate::{core::errors::ObiError, utils::formatting::hash_content};
 pub fn read(path: &Path) -> Result<String, ObiError> {
   match fs::read_to_string(path) {
     Ok(output) => Ok(output),
-    Err(_) => Err(ObiError::FileReadFailure(
+    Err(e) => Err(ObiError::FileReadFailure(
       path.to_string_lossy().into_owned(),
+      e.to_string(),
     )),
   }
 }

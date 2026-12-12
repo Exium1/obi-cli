@@ -36,8 +36,6 @@ pub struct VaultMeta {
  * Ex: `--key=val` / `--key val` / `--flag` into `key=val` / `flag`
  */
 fn convert_args(args: Vec<String>) -> Vec<String> {
-  debug!("to_obsidian_args: {:?}", args);
-
   let mut out = Vec::new();
   let mut iter = args.iter().peekable();
 
@@ -64,15 +62,13 @@ fn convert_args(args: Vec<String>) -> Vec<String> {
     }
   }
 
-  debug!("formatted: {:?}", out);
-
   out
 }
 
 /// Runs the Obsidian CLI and always captures its output.
 /// When `hide_output` is false, the captured output is also echoed to the terminal.
 pub fn run(args: Vec<String>, show_output: bool) -> Result<Output, ObiError> {
-  info!("> obsidian (show_output: {})", show_output);
+  info!("> Obsidian CLI (display: {}) args: {:?}", show_output, args);
 
   let output = match Command::new(OBSIDIAN_BIN).args(convert_args(args)).output() {
     Ok(output) => output,

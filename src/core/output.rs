@@ -26,7 +26,7 @@ pub struct OutlineOutput {
 #[derive(Debug, Serialize, new)]
 pub struct SuccessReadOutput<'a> {
   status: String,
-  path: String,
+  path: &'a String,
   hash: String,
   content: &'a String, // Reference since we don't should clone large files
   lines: &'a RangeInclusive<usize>,

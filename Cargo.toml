@@ -22,3 +22,4 @@ xxhash-rust = { version = "0.8", features = ["xxh3"] }
 derive-new = "0.7.0"
 toml = "1.2.2"
 serde_yaml_ng = "0.10.0"
+atomic-write-file = "0.3.1"

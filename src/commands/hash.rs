@@ -11,7 +11,6 @@ impl Runnable for HashCommand {
   fn run(self) -> Result<(), ObiError> {
     // Get file paths
     let NotePath {
-      name: _,
       relative: _,
       absolute: path_absolute,
     } = self.note.try_into()?;

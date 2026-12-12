@@ -46,7 +46,6 @@ impl SharedSectionCommand {
 
     // Get file paths
     let NotePath {
-      name: _,
       relative: path_relative,
       absolute: path_absolute,
     } = self.note.try_into()?;

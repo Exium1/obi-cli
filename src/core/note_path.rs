@@ -1,5 +1,5 @@
 use log::info;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::{
   commands::models::args::NoteArgs,
@@ -8,10 +8,6 @@ use crate::{
 
 /// Parsed and sanitized note path
 pub struct NotePath {
-  /// Note name
-  #[allow(dead_code)]
-  pub name: String,
-
   /// Vault relative path to note
   pub relative: String,
 
@@ -92,10 +88,18 @@ impl NotePath {
     info!("note_name: {:?}", note_name);
 
     Ok(Self {
-      name: note_name,
       relative: relative.clone(),
       absolute,
     })
+  }
+
+  /// GETTERS
+  pub fn relative(&self) -> &String {
+    &self.relative
+  }
+
+  pub fn absolute(&self) -> &PathBuf {
+    &self.absolute
   }
 }
 

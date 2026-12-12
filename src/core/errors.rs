@@ -7,6 +7,9 @@ pub enum ObiError {
   #[error("unable to format output to {0:?}: {1:?}")]
   OutputFormatFailure(String, String),
 
+  #[error("{0}")]
+  InternalError(String),
+
   // USAGE ERROR (2)
   #[error("json input from stdin could not parse. use `{{\"old\": \"...\", \"new\": \"...\"}}`")]
   JSONInputInvalid(),
@@ -52,6 +55,9 @@ pub enum ObiError {
   #[error("content hash was different from expected; current note has hash: {0:?}")]
   ContentHashUnexpected(String),
 
+  #[error("read/write failed due to file lock")]
+  NoteLocked(),
+
   // WRITE CHECK FAILED (7)
 
   // INVALID CONTENT (8)
@@ -75,8 +81,8 @@ pub enum ObiError {
   ObsidianMissingVault(),
 
   // FILE I/O ERROR (11)
-  #[error("could not read file at path: {0:?}")]
-  FileReadFailure(String),
+  #[error("could not read file at path: {0:?}:\nError: {1}")]
+  FileReadFailure(String, String),
 
   #[error("could not write file at path: {0:?}")]
   FileWriteFailure(String),
@@ -86,7 +92,7 @@ impl ObiError {
   /// Distinct exit codes let scripts and agents tell the categories apart.
   pub fn exit_code(&self) -> u8 {
     match self {
-      Self::OutputFormatFailure(_, _) => 1,
+      Self::OutputFormatFailure(_, _) | Self::InternalError(_) => 1,
       Self::JSONInputInvalid { .. }
       | Self::InvalidLine { .. }
       | Self::LineOutOfRange { .. }
@@ -96,13 +102,19 @@ impl ObiError {
       Self::AnchorAmbiguous { .. }
       | Self::AnchorAmbiguousNoAllFlag { .. }
       | Self::MatchOutOfRange { .. } => 5,
-      Self::ContentHashUnexpected(_) => 6,
+      Self::ContentHashUnexpected(_) | Self::NoteLocked() => 6,
       Self::ContentIsEmpty() => 8,
       Self::ObsidianLaunch(_)
       | Self::ObsidianFailed { .. }
       | Self::ObsidianOutputUnexpected(_)
       | Self::ObsidianMissingVault() => 10,
-      Self::FileReadFailure(_) | Self::FileWriteFailure(_) => 11,
+      Self::FileReadFailure(_, _) | Self::FileWriteFailure(_) => 11,
     }
+  }
+}
+
+impl From<std::io::Error> for ObiError {
+  fn from(e: std::io::Error) -> ObiError {
+    ObiError::InternalError(e.to_string())
   }
 }
