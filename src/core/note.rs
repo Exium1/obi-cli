@@ -1,6 +1,6 @@
 use std::{
   fs::{File, OpenOptions},
-  io::Read,
+  io::{Read, Write},
   path::Path,
 };
 
@@ -9,65 +9,53 @@ use log::debug;
 
 use crate::{
   commands::models::args::NoteArgs,
-  core::{errors::ObiError, note_path::NotePath},
+  core::{content_pair::ContentPair, errors::ObiError, note_path::NotePath},
   utils::formatting::{hash_content, new_line_type},
 };
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum Access {
+  Read,
+  Write,
+}
+
 pub struct Note {
   path: NotePath,
-  file: AtomicWriteFile,
-  hash: String,
-  content: String,
+  lock: File,
+  access: Access,
+  content: ContentPair,
   new_line_type: String,
 }
 
 impl Note {
-  pub fn new(note_args: NoteArgs, read_only: bool) -> Result<Self, ObiError> {
+  pub fn new(note_args: NoteArgs, access: Access) -> Result<Self, ObiError> {
     let note_path: NotePath = note_args.try_into()?; // Sanitize args into valid note path
-    // let mut file = OpenOptions::new()
-    //   .read(true)
-    //   .write(!read_only)
-    //   .open(&note_path.absolute)
-    //   .map_err(|e| {
-    //     ObiError::FileReadFailure(note_path.absolute.display().to_string(), e.to_string()) // TODO: update
-    //   })?;
+    let path_absolute = note_path.absolute();
+    let lock_file = lock_note(&note_path.absolute(), access)?;
 
-    let mut file = AtomicWriteFile::options()
-      .read(read_only)
-      .open(&note_path.absolute)
-      .map_err(|e| {
-        ObiError::FileReadFailure(note_path.absolute.display().to_string(), e.to_string()) // TODO: update
-      })?;
-
-    match read_only {
-      true => lock_shared(&file)?,
-      false => lock(&file)?,
-    }
-
-    let (content, hash) = read_and_hash(&mut file)?;
-    let new_line_type = new_line_type(&content);
+    let content_pair = read_and_hash(path_absolute)?;
+    let new_line_type = new_line_type(&content_pair.text());
 
     Ok(Note {
       path: note_path,
-      file: file,
-      content: content,
-      hash: hash,
+      lock: lock_file,
+      access: access,
+      content: content_pair,
       new_line_type: new_line_type,
     })
   }
 
-  pub fn read(mut self) -> Result<String, ObiError> {
-    read(&mut self.file)
+  pub fn read(&self) -> Result<String, ObiError> {
+    fs_read(self.path.absolute())
   }
 
-  pub fn write(self) {}
+  pub fn write(&mut self, content: &String) -> Result<(), ObiError> {
+    fs_write(self.path.absolute(), content)?;
 
-  fn lock(self) -> Result<(), ObiError> {
-    lock(&self.file)
-  }
+    let new_text = self.read()?;
+    self.content = ContentPair::new(new_text);
 
-  fn lock_shared(self) -> Result<(), ObiError> {
-    lock_shared(&self.file)
+    Ok(())
   }
 
   fn unlock() {}
@@ -77,15 +65,11 @@ impl Note {
     &self.path
   }
 
-  pub fn file(&self) -> &File {
-    &self.file
+  pub fn lock(&self) -> &File {
+    &self.lock
   }
 
-  pub fn hash(&self) -> &String {
-    &self.hash
-  }
-
-  pub fn content(&self) -> &String {
+  pub fn content(&self) -> &ContentPair {
     &self.content
   }
 
@@ -94,7 +78,32 @@ impl Note {
   }
 }
 
-fn read(file: &mut File) -> Result<String, ObiError> {
+fn lock_note(path: &Path, access: Access) -> Result<File, ObiError> {
+  let mut lock_path = path.as_os_str().to_owned();
+  lock_path.push(".lock");
+
+  let lock_file = OpenOptions::new()
+    .read(true)
+    .write(true)
+    .create(true)
+    .truncate(true)
+    .open(lock_path)
+    .map_err(|e| {
+      ObiError::FileReadFailure(path.display().to_string(), e.to_string()) // TODO: update
+    })?;
+
+  match access {
+    Access::Read => lock_file.lock_shared()?,
+    Access::Write => lock_file.lock()?,
+  }
+
+  Ok(lock_file)
+}
+
+fn fs_read(path: &Path) -> Result<String, ObiError> {
+  let mut file = OpenOptions::new().read(true).open(path).map_err(|e| {
+    ObiError::FileReadFailure(path.display().to_string(), e.to_string()) // TODO: update
+  })?;
   let mut content = String::new();
 
   if let Err(e) = file.read_to_string(&mut content) {
@@ -107,23 +116,25 @@ fn read(file: &mut File) -> Result<String, ObiError> {
   Ok(content)
 }
 
-// fn write(file: &mut File, content: &String) -> Result<(), ObiError> {
-//   let mut file = AtomicWriteFile::options().open("config.json")?;
+fn fs_write(path: &Path, content: &String) -> Result<(), ObiError> {
+  let mut file = AtomicWriteFile::options().open(path)?;
 
-//   if fs::write(path, content).is_err() {
-//     return Err(ObiError::FileWriteFailure(
-//       path.to_string_lossy().into_owned(),
-//     ));
-//   }
+  if let Err(_) = file.write(content.as_bytes()) {
+    return Err(ObiError::FileWriteFailure(
+      "update".to_string(), // TODO: update
+    ));
+  }
 
-//   Ok(())
-// }
+  file.commit()?;
 
-fn read_and_hash(file: &mut File) -> Result<(String, String), ObiError> {
-  let file_content = read(file)?;
-  let hash = hash_content(&file_content);
+  Ok(())
+}
 
-  Ok((file_content, hash))
+fn read_and_hash(file: &Path) -> Result<ContentPair, ObiError> {
+  let file_text = fs_read(file)?;
+  let content = ContentPair::new(file_text);
+
+  Ok(content)
 }
 
 fn lock(file: &File) -> Result<(), ObiError> {

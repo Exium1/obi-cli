@@ -1,3 +1,4 @@
+pub mod content_pair;
 pub mod errors;
 pub mod note;
 pub mod note_path;
