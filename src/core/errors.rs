@@ -43,13 +43,13 @@ pub enum ObiError {
 
   // AMBIGUOUS TARGET (5)
   #[error("anchor {anchor:?} matches {count} times; use --all or a more specific anchor")]
-  AnchorAmbiguous { anchor: String, count: usize },
+  AnchorAmbiguous { anchor: String, count: u16 },
 
   #[error("anchor {anchor:?} matches {count} times; use a more specific anchor")]
-  AnchorAmbiguousNoAllFlag { anchor: String, count: usize },
+  AnchorAmbiguousNoAllFlag { anchor: String, count: u16 },
 
   #[error("occurrence {n:?} out of range ({matches:?} matches)")]
-  MatchOutOfRange { n: usize, matches: usize },
+  MatchOutOfRange { n: u16, matches: u16 },
 
   // CONFLICT (6)
   #[error("content hash was different from expected; current note has hash: {0:?}")]

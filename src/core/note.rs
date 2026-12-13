@@ -1,5 +1,5 @@
 use std::{
-  fs::{File, OpenOptions},
+  fs::OpenOptions,
   io::{Read, Write},
   path::Path,
 };
@@ -24,7 +24,7 @@ pub struct Note {
   lock: NoteLock,
   access: Access,
   content: ContentPair,
-  new_line_type: String,
+  new_line: String,
 }
 
 impl Note {
@@ -33,14 +33,14 @@ impl Note {
     let path_absolute = note_path.absolute();
     let note_lock = NoteLock::acquire(path_absolute, access)?;
     let content_pair = read_and_hash(path_absolute)?;
-    let new_line_type = new_line_type(content_pair.text());
+    let new_line = new_line_type(content_pair.text());
 
     Ok(Note {
       path: note_path,
       lock: note_lock,
       access: access,
       content: content_pair,
-      new_line_type: new_line_type,
+      new_line: new_line,
     })
   }
 
@@ -48,9 +48,11 @@ impl Note {
     fs_read(self.path.absolute())
   }
 
-  pub fn write(&mut self, content: &String) -> Result<(), ObiError> {
+  pub fn write(&mut self, content: &String) -> Result<&ContentPair, ObiError> {
+    debug!("note.write()");
+
     if self.access != Access::Write {
-      return Err(ObiError::ObsidianNoActiveFile()); // TODO: update error
+      return Err(ObiError::ObsidianNoActiveFile()); // TODO: update error to say no write access
     }
 
     fs_write(self.path.absolute(), content)?;
@@ -58,10 +60,22 @@ impl Note {
     let new_text = self.read()?;
     self.content = ContentPair::new(new_text);
 
-    Ok(())
+    Ok(&self.content)
   }
 
-  fn unlock() {}
+  pub fn try_write() {}
+
+  /// Throws error if actual and expected hashes are different
+  pub fn expect_hash(&self, hash_expected: Option<&String>) -> Result<(), ObiError> {
+    if let Some(expected) = hash_expected {
+      let actual = self.content().hash();
+      if !expected.eq(actual) {
+        return Err(ObiError::ContentHashUnexpected(actual.to_string()));
+      }
+    }
+
+    Ok(())
+  }
 
   /// Getters
   pub fn path(&self) -> &NotePath {
@@ -76,31 +90,9 @@ impl Note {
     &self.content
   }
 
-  pub fn new_line_type(&self) -> &String {
-    &self.new_line_type
+  pub fn new_line(&self) -> &String {
+    &self.new_line
   }
-}
-
-fn lock_note(path: &Path, access: Access) -> Result<File, ObiError> {
-  let mut lock_path = path.as_os_str().to_owned();
-  lock_path.push(".lock");
-
-  let lock_file = OpenOptions::new()
-    .read(true)
-    .write(true)
-    .create(true)
-    .truncate(false)
-    .open(lock_path)
-    .map_err(|e| {
-      ObiError::FileReadFailure(path.display().to_string(), e.to_string()) // TODO: update
-    })?;
-
-  match access {
-    Access::Read => lock_file.lock_shared()?,
-    Access::Write => lock_file.lock()?,
-  }
-
-  Ok(lock_file)
 }
 
 fn fs_read(path: &Path) -> Result<String, ObiError> {
@@ -138,24 +130,4 @@ fn read_and_hash(file: &Path) -> Result<ContentPair, ObiError> {
   let content = ContentPair::new(file_text);
 
   Ok(content)
-}
-
-fn lock(file: &File) -> Result<(), ObiError> {
-  if file.lock().is_err() {
-    return Err(ObiError::NoteLocked()); // TODO: update
-  }
-
-  debug!("Locked file: {:?}", file);
-
-  Ok(())
-}
-
-fn lock_shared(file: &File) -> Result<(), ObiError> {
-  if file.lock_shared().is_err() {
-    return Err(ObiError::NoteLocked()); // TODO: update
-  }
-
-  debug!("Locked (shared) file: {:?}", file);
-
-  Ok(())
 }

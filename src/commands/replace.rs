@@ -1,93 +1,54 @@
 use crate::{
   cli::Runnable,
-  commands::models::{
-    args::OpenType,
-    replace::{JSONInput, ReplaceCommand},
-    section::InputValue,
-  },
+  commands::models::{args::OpenType, replace::ReplaceCommand},
   core::{
     errors::ObiError,
-    note_path::NotePath,
+    note::{Access, Note},
     obsidian,
     output::{Format, SuccessWriteOutput},
   },
-  utils::{
-    file::{read, read_and_expect_hash, read_stdin_content, write, write_and_verify_hash},
-    formatting::{diff_string, hash_content},
-  },
+  utils::formatting::{diff_string, hash_content},
 };
 
 impl Runnable for ReplaceCommand {
   fn run(self) -> Result<(), ObiError> {
-    let old: String;
-    let new: String;
+    let (old, new) = self.text.resolve_input(self.safety.allow_empty)?;
+    let mut note = Note::new(self.note, Access::Write)?;
 
-    if self.text.json_input {
-      let stdin = read_stdin_content()?;
-      let json_input: JSONInput = match serde_json::from_str(stdin.as_str()) {
-        Ok(json) => json,
-        Err(_) => return Err(ObiError::JSONInputInvalid()),
-      };
+    note.expect_hash(self.safety.expected_hash.as_ref())?;
 
-      old = json_input.old;
-      new = json_input.new;
-    } else {
-      (old, new) = match (self.text.old, self.text.new) {
-        (Some(InputValue::Dash), Some(InputValue::Text(new_s))) => (read_stdin_content()?, new_s),
-        (Some(InputValue::Text(old_s)), Some(InputValue::Dash)) => (old_s, read_stdin_content()?),
-        (Some(InputValue::Text(old_s)), Some(InputValue::Text(new_s))) => (old_s, new_s),
-        _ => return Err(ObiError::JSONInputInvalid()),
-      };
-    }
-
-    // Check if old is empty
-    if old.is_empty() {
-      return Err(ObiError::ContentIsEmpty());
-    }
-
-    // Check if new is empty and allowed
-    if new.is_empty() && !self.safety.allow_empty {
-      return Err(ObiError::ContentIsEmpty());
-    }
-
-    // Get vault path and target file path (defaults to active)
-    let NotePath {
-      relative: path_relative,
-      absolute: path_absolute,
-    } = self.note.try_into()?;
-
-    // Get note contents using absolute path
-    let (read_output, hash_old) =
-      read_and_expect_hash(&path_absolute, self.safety.expected_hash.as_ref())?;
-
-    // Get new string with replaced content
-    let updated_content = update_by_match(
-      &read_output,
+    let text_old = note.content().text();
+    let text_new = replace_matches(
+      &text_old,
       &old,
       &new,
       self.matching.occurrence,
       self.matching.all,
     )?;
-    let updated_hash = hash_content(&updated_content);
 
-    // If dry run, format output
-    if !self.safety.dry_run {
-      write_and_verify_hash(&path_absolute, &updated_content, &updated_hash)?;
-    }
+    let text_dry;
+    let text_old = if self.safety.dry_run {
+      text_old
+    } else {
+      text_dry = text_old.clone();
+      note.write(&text_new)?;
+      &text_dry
+    };
 
     // Create diff only if it will be displayed.
     if self.output.format.is_some() || self.safety.dry_run {
-      let diff_output = diff_string(&read_output, &updated_content);
+      let diff_output = diff_string(&text_old, &text_new);
+
       let hash_output = if self.safety.dry_run {
-        hash_old
+        &hash_content(&text_new)
       } else {
-        updated_hash
+        note.content().hash()
       };
 
       if let Some(f) = self.output.format {
         let write_output = SuccessWriteOutput::new(
           "ok".to_string(),
-          &path_relative,
+          note.path().relative(),
           hash_output,
           "replace".to_string(),
           self.safety.dry_run,
@@ -109,14 +70,14 @@ impl Runnable for ReplaceCommand {
 
     // Open in tab or newtab if applicable
     if let Some(open_type) = self.output.open {
-      obsidian::open(open_type.eq(&OpenType::New), &path_relative)?;
+      obsidian::open(open_type.eq(&OpenType::New), note.path().relative())?;
     }
 
     Ok(())
   }
 }
 
-fn update_by_match(
+fn replace_matches(
   original: &String,
   old: &String,
   new: &String,
@@ -124,7 +85,7 @@ fn update_by_match(
   all: bool,
 ) -> Result<String, ObiError> {
   let mut result = original.to_string();
-  let count = result.matches(old).count();
+  let count = result.matches(old).count() as u16;
   let anchor_ambiguous_error = ObiError::AnchorAmbiguous {
     anchor: old.into(),
     count: count,

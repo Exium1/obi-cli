@@ -8,16 +8,13 @@ use crate::{
   },
   core::{
     errors::ObiError,
-    note_path::NotePath,
+    note::{Access, Note},
     obsidian,
     output::{Format, SuccessWriteOutput},
   },
   utils::{
-    file::{read_and_expect_hash, read_stdin_content, write_and_verify_hash},
-    formatting::{
-      diff_string, extract_section, hash_content, heading_match_count, new_line_type,
-      update_by_range,
-    },
+    file::read_stdin_content,
+    formatting::{diff_string, extract_section, hash_content, heading_count, update_by_range},
   },
 };
 
@@ -41,25 +38,18 @@ impl Runnable for SectionCommand {
 
 impl SharedSectionCommand {
   fn run(self, mode: SectionMode) -> Result<(), ObiError> {
-    // Get content from std in
+    let mut note = Note::new(self.note, Access::Write)?;
+    note.expect_hash(self.safety.expected_hash.as_ref())?;
+
     let content = get_input(self.content, self.safety.allow_empty)?;
-
-    // Get file paths
-    let NotePath {
-      relative: path_relative,
-      absolute: path_absolute,
-    } = self.note.try_into()?;
-
-    // Fetch content from note file & check expected hash
-    let (read_output, hash_old) =
-      read_and_expect_hash(&path_absolute, self.safety.expected_hash.as_ref())?;
+    let text_old = note.content().text();
 
     // Verify heading match count is valid
-    let matches = heading_match_count(&read_output, &self.heading);
+    let matches = heading_count(text_old, &self.heading);
 
     if matches == 0 {
       return Err(ObiError::AnchorNotFound());
-    } else if matches > 1 && self.occurrence.is_none() || matches < self.occurrence.unwrap_or(1) {
+    } else if matches > 1 && self.occurrence.is_none() {
       return Err(ObiError::AnchorAmbiguous {
         anchor: self.heading,
         count: matches,
@@ -73,7 +63,7 @@ impl SharedSectionCommand {
     let destination_range: RangeInclusive<usize>;
 
     if let Some((section, lr)) = extract_section(
-      &read_output,
+      text_old,
       &self.heading,
       nth_occurrence,
       false,
@@ -85,35 +75,38 @@ impl SharedSectionCommand {
       return Err(ObiError::HeadingNotFound(self.heading));
     }
 
-    let new_line = new_line_type(&section_content);
+    let new_line = note.new_line();
     let new_section_content = match mode {
-      SectionMode::Append => section_content + &new_line + &content,
-      SectionMode::Prepend => content + &new_line + &section_content,
+      SectionMode::Append => section_content + new_line + &content,
+      SectionMode::Prepend => content + new_line + &section_content,
       SectionMode::Replace => content,
     };
 
-    let updated_content = update_by_range(&read_output, &new_section_content, &destination_range);
-    let updated_hash = hash_content(&updated_content);
-
-    // Replace lines with new content
-    if !self.safety.dry_run {
-      write_and_verify_hash(&path_absolute, &updated_content, &updated_hash)?;
-    }
+    let text_new = update_by_range(text_old, &new_section_content, &destination_range);
+    let text_dry;
+    let text_old = if self.safety.dry_run {
+      text_old
+    } else {
+      text_dry = text_old.clone();
+      note.write(&text_new)?;
+      &text_dry
+    };
 
     // Create diff only if it will be displayed.
     if self.output.format.is_some() || self.safety.dry_run {
-      let diff_output = diff_string(&read_output, &updated_content);
+      let diff_output = diff_string(&text_old, &text_new);
+
       let hash_output = if self.safety.dry_run {
-        hash_old
+        &hash_content(&text_new)
       } else {
-        updated_hash
+        note.content().hash()
       };
 
       if let Some(f) = self.output.format {
         let write_output = SuccessWriteOutput::new(
           "ok".to_string(),
-          &path_relative,
-          hash_output,
+          note.path().relative(),
+          &hash_output,
           "section".to_string(),
           self.safety.dry_run,
           diff_output,
@@ -134,7 +127,7 @@ impl SharedSectionCommand {
 
     // Open in tab or newtab if applicable
     if let Some(open_type) = self.output.open {
-      obsidian::open(open_type.eq(&OpenType::New), &path_relative)?;
+      obsidian::open(open_type.eq(&OpenType::New), note.path().relative())?;
     }
 
     Ok(())

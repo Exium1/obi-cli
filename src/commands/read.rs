@@ -12,7 +12,7 @@ use crate::{
     output::{Format, SuccessReadOutput},
   },
   utils::formatting::{
-    add_line_numbers, extract_section, get_line_slice, heading_match_count, parse_line_range,
+    add_line_numbers, extract_section, get_line_slice, heading_count, parse_line_range,
   },
 };
 
@@ -28,7 +28,7 @@ impl Runnable for ReadCommand {
 
     if let Some(heading) = self.part.heading {
       // Verify heading match count is valid
-      let matches = heading_match_count(note_text, &heading);
+      let matches = heading_count(note_text, &heading);
 
       if matches == 0 {
         return Err(ObiError::AnchorNotFound());
@@ -63,7 +63,7 @@ impl Runnable for ReadCommand {
     } else if let Some(line) = self.part.line {
       // Calculate line range for `line` arg
       if let Some(lr) = parse_line_range(&line) {
-        let total_lines = note_text.split(note.new_line_type()).count();
+        let total_lines = note_text.split(note.new_line()).count();
 
         if lr.end() > &total_lines {
           return Err(ObiError::LineOutOfRange {
@@ -84,7 +84,7 @@ impl Runnable for ReadCommand {
       }
     } else {
       parsed_content = note_text;
-      line_range = 1..=parsed_content.split(note.new_line_type()).count();
+      line_range = 1..=parsed_content.split(note.new_line()).count();
     }
 
     // Format or number output

@@ -81,8 +81,8 @@ pub struct SharedSectionCommand {
   pub content: InputValue,
 
   /// Nth section when >1 headings (1-indexed)
-  #[arg(long, value_name = "N")]
-  pub occurrence: Option<usize>,
+  #[arg(long, value_name = "N", value_parser = clap::value_parser!(u16).range(1..))]
+  pub occurrence: Option<u16>,
 
   /// Section's heading ('# ' prefix required)  
   #[arg(short = 'H', long, value_name = "H")]

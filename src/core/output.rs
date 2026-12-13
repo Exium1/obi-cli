@@ -45,7 +45,7 @@ pub struct SuccessOutlineOutput<'a> {
 pub struct SuccessWriteOutput<'a> {
   status: String,
   path: &'a String,
-  hash: String,
+  hash: &'a String,
   command: String,
   dry_run: bool,
   diff: String,

@@ -46,7 +46,7 @@ pub fn parse_line_range(l: &String) -> Option<RangeInclusive<usize>> {
 }
 
 /// Given [`content`], see how many [`heading`] occurrences there are. (accounts for code fencing)
-pub fn heading_match_count(content: &String, heading: &String) -> usize {
+pub fn heading_count(content: &String, heading: &String) -> u16 {
   let mut heading_occurrences = 0;
   let mut fenced = false;
   let new_line = new_line_type(content);
@@ -71,7 +71,7 @@ pub fn heading_match_count(content: &String, heading: &String) -> usize {
 pub fn extract_section(
   content: &String,
   heading: &String,
-  nth: usize,
+  nth: u16,
   mut include_heading: bool,
   include_subsections: bool,
 ) -> Option<(String, RangeInclusive<usize>)> {

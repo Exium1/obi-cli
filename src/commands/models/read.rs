@@ -48,8 +48,8 @@ pub struct PartArgs {
 #[command(next_help_heading = "Matching")]
 pub struct MatchingArgs {
   /// Nth section when >1 headings
-  #[arg(short = 'N', long, value_name = "N")]
-  pub occurrence: Option<usize>,
+  #[arg(short = 'N', long, value_name = "N", value_parser = clap::value_parser!(u16).range(1..))]
+  pub occurrence: Option<u16>,
 
   /// Include subsections when matching
   #[arg(long = "subsections")]
