@@ -1,6 +1,6 @@
 use clap::{ArgAction, Parser};
 
-use crate::commands::models::args::{NoteArgs, OutputArgs};
+use crate::{commands::models::args::NoteArgs, core::output::FormatType};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -10,15 +10,16 @@ use crate::commands::models::args::{NoteArgs, OutputArgs};
   disable_help_subcommand = true
 )]
 pub struct OutlineCommand {
-  #[command(flatten)]
-  pub note: NoteArgs,
-
   /// Peek `N` lines after each heading in the outline.
   #[arg(long, value_name = "N", default_value_t = 0)]
   pub peek: u8,
 
+  /// Print headings, levels, range, and peek as format
+  #[arg(short, long, value_enum, value_name = "F", help_heading = "Output")]
+  pub format: Option<FormatType>,
+
   #[command(flatten)]
-  pub output: OutputArgs,
+  pub note: NoteArgs,
 
   #[arg(
     short,

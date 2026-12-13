@@ -3,8 +3,8 @@ use std::ops::RangeInclusive;
 use crate::{
   cli::Runnable,
   commands::models::{
-    args::OpenType,
-    section::{InputValue, SectionCommand, SectionMode, SectionSubCommands, SharedSectionCommand},
+    args::{InputValue, OpenType},
+    section::{SectionCommand, SectionMode, SectionSubCommands, SharedSectionCommand},
   },
   core::{
     errors::ObiError,
@@ -49,7 +49,7 @@ impl SharedSectionCommand {
 
     if matches == 0 {
       return Err(ObiError::AnchorNotFound());
-    } else if matches > 1 && self.occurrence.is_none() {
+    } else if matches > 1 && self.matching.occurrence.is_none() {
       return Err(ObiError::AnchorAmbiguous {
         anchor: self.heading,
         count: matches,
@@ -58,7 +58,7 @@ impl SharedSectionCommand {
 
     // Get section's line range from existing function
     // Convert 1 based index to 0 based
-    let nth_occurrence = self.occurrence.unwrap_or(1).saturating_sub(1);
+    let nth_occurrence = self.matching.occurrence.unwrap_or(1).saturating_sub(1);
     let section_content: String;
     let destination_range: RangeInclusive<usize>;
 
@@ -67,7 +67,7 @@ impl SharedSectionCommand {
       &self.heading,
       nth_occurrence,
       false,
-      self.subsections,
+      self.matching.subsections,
     ) {
       section_content = section;
       destination_range = lr;

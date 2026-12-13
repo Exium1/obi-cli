@@ -1,19 +1,11 @@
 use clap::{ArgAction, ArgGroup, Args, Parser};
 use serde::Deserialize;
 
-use crate::{commands::models::{
-  args::{NoteArgs, OutputArgs, WriteSafetyArgs},
-  section::InputValue,
-}, core::errors::ObiError, utils::file::read_stdin_content};
+use crate::{commands::models::args::{InputValue, NoteArgs, WriteOutputArgs, WriteSafetyArgs}, core::errors::ObiError, utils::file::read_stdin_content};
 
 #[derive(Parser, Debug)]
 #[command(
   about = "Replace matched text in a note",
-  group(
-    ArgGroup::new("matching")
-      .required(false)
-      .args(["occurrence", "all"]),
-  ),
   disable_help_flag = true,
   disable_version_flag = true,
   override_usage = "obi replace (--old <OLD|-> --new <NEW|-> | --json-input) [OPTIONS]"
@@ -23,16 +15,16 @@ pub struct ReplaceCommand {
   pub text: OldNewTextArgs,
 
   #[command(flatten)]
-  pub note: NoteArgs,
-
-  #[command(flatten)]
   pub matching: MatchingArgs,
 
   #[command(flatten)]
   pub safety: WriteSafetyArgs,
 
   #[command(flatten)]
-  pub output: OutputArgs,
+  pub output: WriteOutputArgs,
+
+  #[command(flatten)]
+  pub note: NoteArgs,
 
   #[arg(
     short,
@@ -46,13 +38,13 @@ pub struct ReplaceCommand {
 }
 
 #[derive(Args, Debug)]
-#[command(next_help_heading = "Text")]
+#[command(next_help_heading = "Text Selections")]
 pub struct OldNewTextArgs {
-  /// Old text to be replaced. ('-' to use stdin)
+  /// Old text to be replaced. ('-' to use stdin; ignore with --json_input)
   #[arg(long, value_name = "OLD|-", required_unless_present = "json_input")]
   pub old: Option<InputValue>,
 
-  /// New text to replace. ('-' to use stdin)
+  /// New text to replace. ('-' to use stdin; ignore with --json_input)
   #[arg(long, value_name = "NEW|-", required_unless_present = "json_input")]
   pub new: Option<InputValue>,
 
@@ -100,11 +92,11 @@ impl OldNewTextArgs {
 
 #[derive(Args, Debug)]
 #[group(multiple = false)]
-#[command(next_help_heading = "Matching")]
+#[command(next_help_heading = "Text Matching")]
 pub struct MatchingArgs {
   /// Select which occurrence of old string to replace
-  #[arg(long, value_name = "N")]
-  pub occurrence: Option<usize>,
+  #[arg(long, value_name = "N", value_parser = clap::value_parser!(u16).range(1..))]
+  pub occurrence: Option<u16>,
 
   /// Select all occurrences of the old string to replace
   #[arg(long)]

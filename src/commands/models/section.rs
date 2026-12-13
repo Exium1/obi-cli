@@ -1,8 +1,8 @@
-use std::{convert::Infallible, str::FromStr};
-
 use clap::{ArgAction, Parser, Subcommand, ValueEnum};
 
-use crate::commands::models::args::{NoteArgs, OutputArgs, WriteSafetyArgs};
+use crate::commands::models::args::{
+  HeadingMatchingArgs, InputValue, NoteArgs, WriteOutputArgs, WriteSafetyArgs,
+};
 
 #[derive(ValueEnum, Clone, Debug)]
 enum Mode {
@@ -51,24 +51,6 @@ pub enum SectionMode {
   Replace,
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub enum InputValue {
-  Text(String),
-  Dash,
-}
-
-impl FromStr for InputValue {
-  type Err = Infallible;
-
-  fn from_str(s: &str) -> Result<Self, Self::Err> {
-    if s == "-" {
-      Ok(InputValue::Dash)
-    } else {
-      Ok(InputValue::Text(s.to_string()))
-    }
-  }
-}
-
 #[derive(Parser, Debug)]
 #[command(
   about = "Update a section in a note",
@@ -76,30 +58,25 @@ impl FromStr for InputValue {
   disable_version_flag = true
 )]
 pub struct SharedSectionCommand {
-  /// New text to replace. ('-' to use stdin)
+  /// New content to add. ('-' to use stdin)
   #[arg(long, value_name = "TEXT|-")]
   pub content: InputValue,
 
-  /// Nth section when >1 headings (1-indexed)
-  #[arg(long, value_name = "N", value_parser = clap::value_parser!(u16).range(1..))]
-  pub occurrence: Option<u16>,
-
   /// Section's heading ('# ' prefix required)  
-  #[arg(short = 'H', long, value_name = "H")]
+  #[arg(short = 'H', long, value_name = "H", help_heading = "Heading Matching")]
   pub heading: String,
 
-  /// Include subsections when matching
-  #[arg(long = "subsections")]
-  pub subsections: bool,
-
   #[command(flatten)]
-  pub note: NoteArgs,
+  pub matching: HeadingMatchingArgs,
 
   #[command(flatten)]
   pub safety: WriteSafetyArgs,
 
   #[command(flatten)]
-  pub output: OutputArgs,
+  pub output: WriteOutputArgs,
+
+  #[command(flatten)]
+  pub note: NoteArgs,
 
   #[arg(
     short,

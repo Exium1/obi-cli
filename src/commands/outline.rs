@@ -23,7 +23,7 @@ impl Runnable for OutlineCommand {
     let note = Note::new(self.note, Access::Read)?;
     let headings = outline_content(note.content().text(), self.peek);
 
-    if let Some(f) = self.output.format {
+    if let Some(f) = self.format {
       let output =
         SuccessOutlineOutput::new(note.path().relative(), note.content().hash(), headings);
 

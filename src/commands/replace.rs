@@ -81,7 +81,7 @@ fn replace_matches(
   original: &String,
   old: &String,
   new: &String,
-  occurrence: Option<usize>,
+  occurrence: Option<u16>,
   all: bool,
 ) -> Result<String, ObiError> {
   let mut result = original.to_string();
@@ -94,7 +94,7 @@ fn replace_matches(
 
   if let Some(n) = occurrence {
     if let Some(nth) = n.checked_sub(1) {
-      if let Some((idx, matched)) = result.match_indices(old).nth(nth) {
+      if let Some((idx, matched)) = result.match_indices(old).nth(nth as usize) {
         result.replace_range(idx..idx + matched.len(), new);
       } else {
         return Err(anchor_missing_error);
