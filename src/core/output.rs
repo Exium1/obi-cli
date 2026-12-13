@@ -27,7 +27,7 @@ pub struct OutlineOutput {
 pub struct SuccessReadOutput<'a> {
   status: String,
   path: &'a String,
-  hash: String,
+  hash: &'a String,
   content: &'a String, // Reference since we don't should clone large files
   lines: &'a RangeInclusive<usize>,
   selected_lines: usize,
@@ -37,7 +37,7 @@ pub struct SuccessReadOutput<'a> {
 #[derive(Debug, Serialize, new)]
 pub struct SuccessOutlineOutput<'a> {
   path: &'a String,
-  hash: String,
+  hash: &'a String,
   headings: Vec<SectionMeta>,
 }
 

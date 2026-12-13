@@ -12,26 +12,20 @@ use crate::{
   commands::models::outline::OutlineCommand,
   core::{
     errors::ObiError,
-    note_path::NotePath,
+    note::{Access, Note},
     output::{Format, SuccessOutlineOutput},
   },
-  utils::{file::read_and_hash, formatting::new_line_type},
+  utils::formatting::new_line_type,
 };
 
 impl Runnable for OutlineCommand {
   fn run(self) -> Result<(), ObiError> {
-    // Get file paths
-    let NotePath {
-      relative: path_relative,
-      absolute: path_absolute,
-    } = self.note.try_into()?;
-
-    // Get note contents using absolute path
-    let (read_output, hash) = read_and_hash(&path_absolute)?;
-    let headings = outline_content(&read_output, self.peek);
+    let note = Note::new(self.note, Access::Read)?;
+    let headings = outline_content(note.content().text(), self.peek);
 
     if let Some(f) = self.output.format {
-      let output = SuccessOutlineOutput::new(&path_relative, hash, headings);
+      let output =
+        SuccessOutlineOutput::new(note.path().relative(), note.content().hash(), headings);
 
       if let Some(output_formatted) = output.format_to(&f) {
         print!("{:}", output_formatted);

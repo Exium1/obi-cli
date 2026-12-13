@@ -1,5 +1,5 @@
 use log::info;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use crate::{
   commands::models::args::NoteArgs,

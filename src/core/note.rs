@@ -9,8 +9,8 @@ use log::debug;
 
 use crate::{
   commands::models::args::NoteArgs,
-  core::{content_pair::ContentPair, errors::ObiError, note_path::NotePath},
-  utils::formatting::{hash_content, new_line_type},
+  core::{content_pair::ContentPair, errors::ObiError, note_lock::NoteLock, note_path::NotePath},
+  utils::formatting::new_line_type,
 };
 
 #[derive(Clone, Copy, PartialEq)]
@@ -21,7 +21,7 @@ pub enum Access {
 
 pub struct Note {
   path: NotePath,
-  lock: File,
+  lock: NoteLock,
   access: Access,
   content: ContentPair,
   new_line_type: String,
@@ -31,14 +31,13 @@ impl Note {
   pub fn new(note_args: NoteArgs, access: Access) -> Result<Self, ObiError> {
     let note_path: NotePath = note_args.try_into()?; // Sanitize args into valid note path
     let path_absolute = note_path.absolute();
-    let lock_file = lock_note(&note_path.absolute(), access)?;
-
+    let note_lock = NoteLock::acquire(path_absolute, access)?;
     let content_pair = read_and_hash(path_absolute)?;
-    let new_line_type = new_line_type(&content_pair.text());
+    let new_line_type = new_line_type(content_pair.text());
 
     Ok(Note {
       path: note_path,
-      lock: lock_file,
+      lock: note_lock,
       access: access,
       content: content_pair,
       new_line_type: new_line_type,
@@ -50,6 +49,10 @@ impl Note {
   }
 
   pub fn write(&mut self, content: &String) -> Result<(), ObiError> {
+    if self.access != Access::Write {
+      return Err(ObiError::ObsidianNoActiveFile()); // TODO: update error
+    }
+
     fs_write(self.path.absolute(), content)?;
 
     let new_text = self.read()?;
@@ -65,7 +68,7 @@ impl Note {
     &self.path
   }
 
-  pub fn lock(&self) -> &File {
+  pub fn lock(&self) -> &NoteLock {
     &self.lock
   }
 
@@ -86,7 +89,7 @@ fn lock_note(path: &Path, access: Access) -> Result<File, ObiError> {
     .read(true)
     .write(true)
     .create(true)
-    .truncate(true)
+    .truncate(false)
     .open(lock_path)
     .map_err(|e| {
       ObiError::FileReadFailure(path.display().to_string(), e.to_string()) // TODO: update

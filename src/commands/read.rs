@@ -11,33 +11,24 @@ use crate::{
     note::{Access, Note},
     output::{Format, SuccessReadOutput},
   },
-  utils::{
-    file::read,
-    formatting::{
-      add_line_numbers, extract_section, get_line_slice, hash_content, heading_match_count,
-      new_line_type, parse_line_range,
-    },
+  utils::formatting::{
+    add_line_numbers, extract_section, get_line_slice, heading_match_count, parse_line_range,
   },
 };
 
 impl Runnable for ReadCommand {
   fn run(self) -> Result<(), ObiError> {
     let note = Note::new(self.note, Access::Read)?;
-    let path_relative = &note.path().relative();
-    let path_absolute = &note.path().absolute();
+    let path_relative = note.path().relative();
+    let note_text = note.content().text();
 
-    // Fetch content
-    let file_content = read(&path_absolute)?;
     let owned_section: String; // Holds ownership in the outer scope
     let parsed_content: &String; // Your existing default
     let line_range: RangeInclusive<usize>;
 
-    // part args
-    let new_line = new_line_type(&file_content);
-
     if let Some(heading) = self.part.heading {
       // Verify heading match count is valid
-      let matches = heading_match_count(&file_content, &heading);
+      let matches = heading_match_count(note_text, &heading);
 
       if matches == 0 {
         return Err(ObiError::AnchorNotFound());
@@ -57,7 +48,7 @@ impl Runnable for ReadCommand {
       let nth_occurrence = self.matching.occurrence.unwrap_or(1).saturating_sub(1);
 
       if let Some((section, lr)) = extract_section(
-        &file_content,
+        note_text,
         &heading,
         nth_occurrence,
         true,
@@ -72,7 +63,7 @@ impl Runnable for ReadCommand {
     } else if let Some(line) = self.part.line {
       // Calculate line range for `line` arg
       if let Some(lr) = parse_line_range(&line) {
-        let total_lines = file_content.split(&new_line).count();
+        let total_lines = note_text.split(note.new_line_type()).count();
 
         if lr.end() > &total_lines {
           return Err(ObiError::LineOutOfRange {
@@ -82,7 +73,7 @@ impl Runnable for ReadCommand {
           });
         }
 
-        owned_section = get_line_slice(&file_content, &lr);
+        owned_section = get_line_slice(note_text, &lr);
         parsed_content = &owned_section;
         line_range = lr;
       } else {
@@ -92,18 +83,17 @@ impl Runnable for ReadCommand {
         });
       }
     } else {
-      parsed_content = &file_content;
-      line_range = 1..=parsed_content.split(&new_line).count();
+      parsed_content = note_text;
+      line_range = 1..=parsed_content.split(note.new_line_type()).count();
     }
 
     // Format or number output
     if let Some(f) = self.output.format {
       // Get some additional info for formatting
-      let hash = hash_content(&file_content);
       let read_output = SuccessReadOutput::new(
         "ok".to_string(),
         path_relative,
-        hash,
+        note.content().hash(),
         parsed_content,
         &line_range,
         line_range.end() - line_range.start() + 1,
