@@ -5,7 +5,7 @@ use log::debug;
 use crate::{
   cli::Runnable,
   commands::models::{
-    args::{InputValue, OpenType},
+    args::OpenType,
     section::{SectionCommand, SectionMode, SectionSubCommands, SharedSectionCommand},
   },
   core::{
@@ -14,10 +14,7 @@ use crate::{
     obsidian,
     output::{Format, SuccessWriteOutput},
   },
-  utils::{
-    file::read_stdin_content,
-    formatting::{diff_string, extract_section, hash_content, heading_count, update_by_range},
-  },
+  utils::formatting::{diff_string, extract_section, hash_content, heading_count, update_by_range},
 };
 
 impl SectionCommand {

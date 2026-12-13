@@ -1,19 +1,15 @@
-use std::{
-  fs::OpenOptions,
-  io::{Read, Write},
-  path::Path,
-};
-
-use atomic_write_file::AtomicWriteFile;
 use log::debug;
 
 use crate::{
   commands::models::args::NoteArgs,
   core::{
-    content_pair::ContentPair, errors::ObiError, note_lock::NoteLock, note_path::NotePath,
-    note_section::NoteSection,
+    content::Content, errors::ObiError, note_lock::NoteLock, note_outline::NoteOutline,
+    note_path::NotePath,
   },
-  utils::formatting::new_line_type,
+  utils::{
+    file::{fs_read, fs_write},
+    formatting::new_line_type,
+  },
 };
 
 #[derive(Clone, Copy, PartialEq)]
@@ -26,24 +22,27 @@ pub struct Note {
   path: NotePath,
   lock: NoteLock,
   access: Access,
-  content: ContentPair,
+  content: Content,
   new_line: String,
+  outline: Option<NoteOutline>, // Lazy loaded since it is some more compute
 }
 
 impl Note {
   pub fn new(note_args: NoteArgs, access: Access) -> Result<Self, ObiError> {
-    let note_path: NotePath = note_args.try_into()?; // Sanitize args into valid note path
-    let path_absolute = note_path.absolute();
-    let note_lock = NoteLock::acquire(path_absolute, access)?;
-    let content_pair = read_and_hash(path_absolute)?;
-    let new_line = new_line_type(content_pair.text());
+    let path: NotePath = note_args.try_into()?; // Sanitize args into valid note path
+    let lock = NoteLock::acquire(path.absolute(), access)?;
+    let content = Content::read(path.absolute())?;
+    let new_line = new_line_type(content.text());
+
+    debug!("content: {:?}", content);
 
     Ok(Note {
-      path: note_path,
-      lock: note_lock,
-      access: access,
-      content: content_pair,
-      new_line: new_line,
+      path,
+      lock,
+      access,
+      content,
+      new_line,
+      outline: None,
     })
   }
 
@@ -51,7 +50,7 @@ impl Note {
     fs_read(self.path.absolute())
   }
 
-  pub fn write(&mut self, content: &String) -> Result<&ContentPair, ObiError> {
+  pub fn write(&mut self, content: &String) -> Result<&Content, ObiError> {
     debug!("note.write()");
 
     if self.access != Access::Write {
@@ -59,9 +58,7 @@ impl Note {
     }
 
     fs_write(self.path.absolute(), content)?;
-
-    let new_text = self.read()?;
-    self.content = ContentPair::new(new_text);
+    self.content = Content::read(self.path.absolute())?; // Fetch written content
 
     Ok(&self.content)
   }
@@ -80,11 +77,6 @@ impl Note {
     Ok(())
   }
 
-  // Returns sections from note
-  pub fn sections(&self) -> Vec<NoteSection> {
-    NoteSection::from(self.content().text())
-  }
-
   /// Getters
   pub fn path(&self) -> &NotePath {
     &self.path
@@ -94,48 +86,20 @@ impl Note {
     &self.lock
   }
 
-  pub fn content(&self) -> &ContentPair {
+  pub fn content(&self) -> &Content {
     &self.content
   }
 
   pub fn new_line(&self) -> &String {
     &self.new_line
   }
-}
 
-fn fs_read(path: &Path) -> Result<String, ObiError> {
-  let mut file = OpenOptions::new().read(true).open(path).map_err(|e| {
-    ObiError::FileReadFailure(path.display().to_string(), e.to_string()) // TODO: update
-  })?;
-  let mut content = String::new();
+  // Returns sections from note
+  pub fn outline(&mut self) -> &NoteOutline {
+    if self.outline.is_none() {
+      self.outline = Some(self.content().into()); // Convert content struct to outline struct
+    }
 
-  if let Err(e) = file.read_to_string(&mut content) {
-    return Err(ObiError::FileReadFailure(
-      "update".to_string(), // TODO: update
-      e.to_string(),
-    ));
+    self.outline.as_ref().unwrap()
   }
-
-  Ok(content)
-}
-
-fn fs_write(path: &Path, content: &String) -> Result<(), ObiError> {
-  let mut file = AtomicWriteFile::options().open(path)?;
-
-  if let Err(_) = file.write(content.as_bytes()) {
-    return Err(ObiError::FileWriteFailure(
-      "update".to_string(), // TODO: update
-    ));
-  }
-
-  file.commit()?;
-
-  Ok(())
-}
-
-fn read_and_hash(file: &Path) -> Result<ContentPair, ObiError> {
-  let file_text = fs_read(file)?;
-  let content = ContentPair::new(file_text);
-
-  Ok(content)
 }

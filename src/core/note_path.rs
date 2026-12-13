@@ -7,6 +7,7 @@ use crate::{
 };
 
 /// Parsed and sanitized note path
+#[derive(Debug)]
 pub struct NotePath {
   /// Vault relative path to note
   pub relative: String,
