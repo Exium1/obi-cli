@@ -1,6 +1,5 @@
 use std::{
   cmp,
-  collections::HashMap,
   io::{self, IsTerminal},
   ops::RangeInclusive,
 };
@@ -80,7 +79,7 @@ impl Runnable for OutlineCommand {
 #[derive(Debug, Serialize)]
 pub struct OutlineSection {
   heading: String,
-  peeked: Option<String>,
+  peeked: Option<String>, // None means header has no follow text (next line is diff header or end of not)
   level: u8,
   line_range: RangeInclusive<usize>, // First is line # of section heading
   occurrence: u16,
@@ -89,20 +88,35 @@ pub struct OutlineSection {
 impl OutlineSection {
   fn from(section: NoteSection, peek_count: u8) -> Self {
     let text = section.text();
+    let heading = section.heading();
     let new_line = new_line_type(text);
+    let mut peeked = None;
 
-    let content = text
-      .split(&new_line)
-      .skip(1) // Skip heading
-      .take(peek_count as usize)
-      .collect::<Vec<_>>()
-      .join(&new_line);
+    debug!("text: {:?}", text);
 
-    let peeked = if content.is_empty() {
-      None
-    } else {
-      Some(content)
-    };
+    if peek_count > 0 {
+      if let Some(sub) = text.strip_prefix(heading) {
+        if let Some(sub) = sub.strip_prefix(&new_line) {
+          if !sub.is_empty() {
+            let sub3 = if let Some(sub2) = sub.strip_suffix(&new_line) {
+              sub2
+            } else {
+              sub
+            };
+
+            peeked = Some(
+              sub3
+                .split(&new_line)
+                .take(peek_count as usize)
+                .collect::<Vec<_>>()
+                .join(&new_line),
+            );
+          }
+        }
+      }
+    }
+
+    debug!("peeked: {:?}", peeked);
 
     Self {
       heading: section.heading().clone(),

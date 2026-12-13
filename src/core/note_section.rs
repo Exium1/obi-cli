@@ -27,49 +27,45 @@ impl NoteSection {
     let new_line = new_line_type(text);
     let mut iter = text.split(&new_line).enumerate().peekable();
 
-    loop {
-      if let Some((idx, line)) = iter.next() {
-        // Read line
-        let i = idx + 1;
-        let trimmed = line.trim_start();
-        let hashes = trimmed.chars().take_while(|&c| c == '#').count();
-        let is_heading = hashes > 0 && trimmed.chars().nth(hashes) == Some(' ');
-        let cond_new_line = match iter.peek().is_none() {
-          true => "",
-          false => &new_line,
-        };
+    while let Some((idx, line)) = iter.next() {
+      // Read line
+      let i = idx + 1;
+      let trimmed = line.trim_start();
+      let hashes = trimmed.chars().take_while(|&c| c == '#').count();
+      let is_heading = hashes > 0 && trimmed.chars().nth(hashes) == Some(' ');
+      let cond_new_line = match iter.peek().is_none() {
+        true => "",
+        false => &new_line,
+      };
 
-        if trimmed.starts_with("```") {
-          fenced = !fenced;
-        } else if !fenced && !trimmed.starts_with('>') {
-          if is_heading {
-            *headings_count.entry(trimmed.to_string()).or_insert(0) += 1;
+      if trimmed.starts_with("```") {
+        fenced = !fenced;
+      } else if !fenced && !trimmed.starts_with('>') {
+        if is_heading {
+          *headings_count.entry(trimmed.to_string()).or_insert(0) += 1;
 
-            sections.push(NoteSection {
-              heading: trimmed.to_string(),
-              text: trimmed.to_string() + cond_new_line,
-              level: hashes as u8,
-              line_range: i..=i,
-              occurrence: *headings_count.get(trimmed).unwrap_or(&0),
-            });
+          sections.push(NoteSection {
+            heading: trimmed.to_string(),
+            text: trimmed.to_string() + cond_new_line,
+            level: hashes as u8,
+            line_range: i..=i,
+            occurrence: *headings_count.get(trimmed).unwrap_or(&0),
+          });
 
-            continue;
-          }
+          continue;
         }
+      }
 
-        if let Some(prev) = sections.last_mut() {
-          prev.text.push_str(line);
-          prev.text.push_str(cond_new_line);
-          prev.line_range = *prev.line_range.start()..=i;
-        }
-      } else {
-        break;
+      if let Some(prev) = sections.last_mut() {
+        prev.text.push_str(line);
+        prev.text.push_str(cond_new_line);
+        prev.line_range = *prev.line_range.start()..=i;
       }
     }
 
-    for section in &sections {
-      debug!("{:?}", section);
-    }
+    // for section in &sections {
+    //   debug!("{:?}", section);
+    // }
 
     sections
   }
