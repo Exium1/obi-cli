@@ -9,7 +9,10 @@ use log::debug;
 
 use crate::{
   commands::models::args::NoteArgs,
-  core::{content_pair::ContentPair, errors::ObiError, note_lock::NoteLock, note_path::NotePath},
+  core::{
+    content_pair::ContentPair, errors::ObiError, note_lock::NoteLock, note_path::NotePath,
+    note_section::NoteSection,
+  },
   utils::formatting::new_line_type,
 };
 
@@ -75,6 +78,11 @@ impl Note {
     }
 
     Ok(())
+  }
+
+  // Returns sections from note
+  pub fn sections(&self) -> Vec<NoteSection> {
+    NoteSection::from(self.content().text())
   }
 
   /// Getters

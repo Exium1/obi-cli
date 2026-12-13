@@ -5,7 +5,7 @@ use derive_new::new;
 use serde::Serialize;
 use serde_with::skip_serializing_none;
 
-use crate::commands::outline::SectionMeta;
+use crate::commands::outline::OutlineSection;
 
 #[derive(Debug, Serialize)]
 
@@ -38,7 +38,7 @@ pub struct SuccessReadOutput<'a> {
 pub struct SuccessOutlineOutput<'a> {
   path: &'a String,
   hash: &'a String,
-  headings: Vec<SectionMeta>,
+  headings: Vec<OutlineSection>,
 }
 
 #[derive(Debug, Serialize, new)]

@@ -69,6 +69,10 @@ pub struct SharedSectionCommand {
   #[command(flatten)]
   pub matching: HeadingMatchingArgs,
 
+  /// Don't add a newline between old and new section
+  #[arg(long, help_heading = "Heading Matching")]
+  pub inline: bool,
+
   #[command(flatten)]
   pub safety: WriteSafetyArgs,
 

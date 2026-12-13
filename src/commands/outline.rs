@@ -5,6 +5,7 @@ use std::{
   ops::RangeInclusive,
 };
 
+use log::debug;
 use serde::Serialize;
 
 use crate::{
@@ -13,6 +14,7 @@ use crate::{
   core::{
     errors::ObiError,
     note::{Access, Note},
+    note_section::NoteSection,
     output::{Format, SuccessOutlineOutput},
   },
   utils::formatting::new_line_type,
@@ -21,11 +23,15 @@ use crate::{
 impl Runnable for OutlineCommand {
   fn run(self) -> Result<(), ObiError> {
     let note = Note::new(self.note, Access::Read)?;
-    let headings = outline_content(note.content().text(), self.peek);
+    let sections: Vec<OutlineSection> = note
+      .sections()
+      .into_iter()
+      .map(|s| OutlineSection::from(s, self.peek))
+      .collect();
 
     if let Some(f) = self.format {
       let output =
-        SuccessOutlineOutput::new(note.path().relative(), note.content().hash(), headings);
+        SuccessOutlineOutput::new(note.path().relative(), note.content().hash(), sections);
 
       if let Some(output_formatted) = output.format_to(&f) {
         print!("{:}", output_formatted);
@@ -36,14 +42,14 @@ impl Runnable for OutlineCommand {
         ));
       }
     } else {
-      let mut width = headings
+      let mut width = sections
         .iter()
         .max_by(|x, y| x.heading.chars().count().cmp(&y.heading.chars().count()))
         .map_or(20, |s| s.heading.chars().count());
 
       width = cmp::min(width, 100);
 
-      for (i, section) in headings.iter().enumerate() {
+      for (i, section) in sections.iter().enumerate() {
         print!(
           "{0:<width$}\t({3}) [L{1}-{2}]",
           section.heading,
@@ -57,7 +63,7 @@ impl Runnable for OutlineCommand {
           print!("{0}", peeked);
         }
 
-        if !i.eq(&(headings.len() - 1)) {
+        if !i.eq(&(sections.len() - 1)) {
           println!();
         }
       }
@@ -72,78 +78,38 @@ impl Runnable for OutlineCommand {
 }
 
 #[derive(Debug, Serialize)]
-pub struct SectionMeta {
+pub struct OutlineSection {
   heading: String,
   peeked: Option<String>,
   level: u8,
   line_range: RangeInclusive<usize>, // First is line # of section heading
-  occurrence: usize,
+  occurrence: u16,
 }
 
-fn outline_content(content: &String, peek: u8) -> Vec<SectionMeta> {
-  let mut section_meta_list: Vec<SectionMeta> = Vec::new();
-  let mut headings_count: HashMap<String, usize> = HashMap::new();
-  let mut section_line_start = 1;
-  let mut section_line_end = 0;
-  let mut fenced = false;
-  let mut quoted = false;
-  let mut peeked = 0;
-  let new_line = new_line_type(content);
-  let mut peeked_content: Vec<String> = Vec::new();
+impl OutlineSection {
+  fn from(section: NoteSection, peek_count: u8) -> Self {
+    let text = section.text();
+    let new_line = new_line_type(text);
 
-  for (i, line) in content.split(&new_line).enumerate() {
-    let trimmed = line.trim_start();
-    let hashes = trimmed.chars().take_while(|&c| c == '#').count();
-    let is_heading = hashes > 0 && trimmed.chars().nth(hashes) == Some(' ');
+    let content = text
+      .split(&new_line)
+      .skip(1) // Skip heading
+      .take(peek_count as usize)
+      .collect::<Vec<_>>()
+      .join(&new_line);
 
-    if trimmed.starts_with("```") {
-      fenced = !fenced;
-    } else if !fenced {
-      if trimmed.starts_with('>') {
-        quoted = !quoted;
-      } else if is_heading {
-        // Clean up prev line section's line end
-        if let Some(prev) = section_meta_list.last_mut() {
-          prev.line_range = section_line_start..=i;
-          if peeked_content.len() > 0 {
-            prev.peeked = Some(peeked_content.join(&new_line));
-            peeked_content = Vec::new();
-          }
-        }
+    let peeked = if content.is_empty() {
+      None
+    } else {
+      Some(content)
+    };
 
-        *headings_count.entry(trimmed.to_string()).or_insert(0) += 1;
-        section_line_start = i + 1;
-
-        let section_meta = SectionMeta {
-          heading: trimmed.to_string(),
-          peeked: None,
-          level: hashes as u8,
-          line_range: section_line_start..=section_line_start,
-          occurrence: *headings_count.get(trimmed).unwrap_or(&0),
-        };
-
-        section_meta_list.push(section_meta);
-        peeked = peek + 1;
-      }
-    }
-
-    if peeked > 0 {
-      if peeked != peek + 1 {
-        peeked_content.push(line.to_string());
-      }
-      peeked -= 1;
-    }
-
-    section_line_end = i + 1;
-  }
-
-  // Clean up prev line section's line end
-  if let Some(prev) = section_meta_list.last_mut() {
-    prev.line_range = section_line_start..=section_line_end;
-    if peeked_content.len() > 0 {
-      prev.peeked = Some(peeked_content.join(&new_line));
+    Self {
+      heading: section.heading().clone(),
+      peeked: peeked,
+      level: section.level().clone(),
+      line_range: section.line_range().clone(),
+      occurrence: section.occurrence().clone(),
     }
   }
-
-  section_meta_list
 }

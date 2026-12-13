@@ -1,4 +1,4 @@
-use log::info;
+use log::{debug, info};
 use std::path::PathBuf;
 
 use crate::{
@@ -82,10 +82,10 @@ impl NotePath {
       } // TODO: update error for no file name for note
     };
 
-    info!("vault_path: {:?}", vault);
-    info!("relative_path: {}", relative);
-    info!("absolute_path: {:?}", absolute);
-    info!("note_name: {:?}", note_name);
+    debug!("vault_path: {:?}", vault);
+    debug!("relative_path: {}", relative);
+    debug!("absolute_path: {:?}", absolute);
+    debug!("note_name: {:?}", note_name);
 
     Ok(Self {
       relative: relative.clone(),

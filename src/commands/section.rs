@@ -1,5 +1,7 @@
 use std::ops::RangeInclusive;
 
+use log::debug;
+
 use crate::{
   cli::Runnable,
   commands::models::{
@@ -41,7 +43,7 @@ impl SharedSectionCommand {
     let mut note = Note::new(self.note, Access::Write)?;
     note.expect_hash(self.safety.expected_hash.as_ref())?;
 
-    let content = get_input(self.content, self.safety.allow_empty)?;
+    let content = self.content.parse(self.safety.allow_empty)?;
     let text_old = note.content().text();
 
     // Verify heading match count is valid
@@ -75,9 +77,17 @@ impl SharedSectionCommand {
       return Err(ObiError::HeadingNotFound(self.heading));
     }
 
+    debug!("section content:\n{}", section_content);
+
     let new_line = note.new_line();
     let new_section_content = match mode {
-      SectionMode::Append => section_content + new_line + &content,
+      SectionMode::Append => {
+        if self.inline {
+          section_content + new_line + &content
+        } else {
+          section_content + new_line + &content
+        }
+      }
       SectionMode::Prepend => content + new_line + &section_content,
       SectionMode::Replace => content,
     };
@@ -134,15 +144,12 @@ impl SharedSectionCommand {
   }
 }
 
-pub fn get_input(input: InputValue, allow_empty: bool) -> Result<String, ObiError> {
-  let content = match input {
-    InputValue::Dash => read_stdin_content()?,
-    InputValue::Text(txt) => txt,
-  };
+fn combine() -> String {
+  // Trim all ending newlines: `section_content.trim_end_matches(new_line)`
+  // If prepend or append with no inline, add newline between
+  // Do not touch new content formatting (entirely up to user)
+  // Inline + replace doesn't do anything
+  // Section content is possible empty or only newline (end of file or nothing there)
 
-  if content.is_empty() && !allow_empty {
-    return Err(ObiError::ContentIsEmpty());
-  }
-
-  Ok(content)
+  "Yo".to_string()
 }

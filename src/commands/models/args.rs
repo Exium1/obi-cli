@@ -1,7 +1,10 @@
 use clap::{Args, ValueEnum};
 use std::{convert::Infallible, path::PathBuf, str::FromStr};
 
-use crate::core::output::FormatType;
+use crate::{
+  core::{errors::ObiError, output::FormatType},
+  utils::file::read_stdin_content,
+};
 
 #[derive(Args, Debug)]
 #[command(next_help_heading = "Note Selection")]
@@ -98,5 +101,20 @@ impl FromStr for InputValue {
     } else {
       Ok(InputValue::Text(s.to_string()))
     }
+  }
+}
+
+impl InputValue {
+  pub fn parse(self, allow_empty: bool) -> Result<String, ObiError> {
+    let content = match self {
+      InputValue::Dash => read_stdin_content()?,
+      InputValue::Text(txt) => txt,
+    };
+
+    if content.is_empty() && !allow_empty {
+      return Err(ObiError::ContentIsEmpty());
+    }
+
+    Ok(content)
   }
 }
