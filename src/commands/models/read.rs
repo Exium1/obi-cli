@@ -46,6 +46,6 @@ pub struct SegmentArgs {
   pub heading: Option<String>,
 
   /// Only this line or inclusive range (1-based) (Ex: "14" or "2-7")
-  #[arg(short, long, value_name = "N|N-M")]
+  #[arg(short = 'L', long, value_name = "N|N-M")]
   pub line: Option<String>,
 }

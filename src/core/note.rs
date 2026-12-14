@@ -1,10 +1,11 @@
 use log::debug;
+use std::{cell::OnceCell, iter::Once};
 
 use crate::{
   commands::models::args::NoteArgs,
   core::{
     content::Content, errors::ObiError, note_lock::NoteLock, note_outline::NoteOutline,
-    note_path::NotePath,
+    note_path::NotePath, note_section::NoteSection,
   },
   utils::{
     file::{fs_read, fs_write},
@@ -24,7 +25,7 @@ pub struct Note {
   access: Access,
   content: Content,
   new_line: String,
-  outline: Option<NoteOutline>, // Lazy loaded since it is some more compute
+  outline: OnceCell<NoteOutline>, // Lazy loaded since it is some more compute
 }
 
 impl Note {
@@ -42,7 +43,7 @@ impl Note {
       access,
       content,
       new_line,
-      outline: None,
+      outline: OnceCell::new(),
     })
   }
 
@@ -95,11 +96,24 @@ impl Note {
   }
 
   // Returns sections from note
-  pub fn outline(&mut self) -> &NoteOutline {
-    if self.outline.is_none() {
-      self.outline = Some(self.content().into()); // Convert content struct to outline struct
-    }
+  pub fn outline(&self) -> &NoteOutline {
+    let out = self.outline.get_or_init(|| self.content().into());
 
-    self.outline.as_ref().unwrap()
+    // for sec in out.sections() {
+    //   debug!("{:?}", sec);
+    // }
+
+    out
+  }
+
+  pub fn update_section(section: &NoteSection, text: String) {
+    // Build new section
+    // Call swap section
+    // Return new section after write
+  }
+
+  // Update old section in file with new section
+  fn swap_section(old: &NoteSection, new: &NoteSection) {
+    // heading and occurrence must match
   }
 }

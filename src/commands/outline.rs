@@ -21,7 +21,7 @@ use crate::{
 
 impl Runnable for OutlineCommand {
   fn run(self) -> Result<(), ObiError> {
-    let mut note = Note::new(self.note, Access::Read)?;
+    let note = Note::new(self.note, Access::Read)?;
     let sections: Vec<OutlineSection> = note
       .outline()
       .sections()
@@ -93,8 +93,6 @@ impl OutlineSection {
     let new_line = new_line_type(text);
     let mut peeked = None;
 
-    debug!("text: {:?}", text);
-
     if peek_count > 0 {
       if let Some(sub) = text.strip_prefix(heading) {
         if let Some(sub) = sub.strip_prefix(&new_line) {
@@ -116,8 +114,6 @@ impl OutlineSection {
         }
       }
     }
-
-    debug!("peeked: {:?}", peeked);
 
     Self {
       heading: section.heading().clone(),

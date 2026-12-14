@@ -1,6 +1,6 @@
 use crate::core::content::{Content, ContentBuilder};
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct NoteSection {
   /// Trimmed heading
   heading: String,

@@ -17,7 +17,7 @@ pub struct NoteOutline {
 
 impl From<&Content> for NoteOutline {
   fn from(content: &Content) -> Self {
-    info!("Generating note outline from content..");
+    info!("Generating note outline from content");
 
     let text = content.text();
     let mut sections: Vec<NoteSectionBuilder> = Vec::new();
@@ -32,9 +32,11 @@ impl From<&Content> for NoteOutline {
       let trimmed = line.trim_start();
       let hashes = trimmed.chars().take_while(|&c| c == '#').count();
       let is_heading = hashes > 0 && trimmed.chars().nth(hashes) == Some(' ');
-      let cond_new_line = match iter.peek().is_none() {
-        true => "",
-        false => &new_line,
+
+      // Account for no newline on last lines
+      let cond_new_line = match iter.peek().is_some() {
+        true => &new_line,
+        false => "",
       };
 
       if trimmed.starts_with("```") {
@@ -45,6 +47,7 @@ impl From<&Content> for NoteOutline {
 
           let mut content_builder = ContentBuilder::new();
           content_builder.with_text(trimmed.to_string() + cond_new_line);
+          content_builder.with_line_range((i, i));
 
           let mut section_builder = NoteSectionBuilder::new();
           section_builder.with_heading(trimmed.to_string());
@@ -68,9 +71,13 @@ impl From<&Content> for NoteOutline {
 
         prev.content().map(|c| {
           c.line_range().map(|lr| {
-            *lr = *lr.start()..=i;
+            *lr = (lr.0, i);
           })
         });
+
+        if cond_new_line.is_empty() {
+          prev.content().map(|c| c.with_last(true));
+        }
       }
     }
 
@@ -87,17 +94,51 @@ impl NoteOutline {
 
   // How many times a heading match is found
   pub fn matches(&self, heading: &String) -> u16 {
-    self
+    let matches = self
       .sections()
       .iter()
-      .map(|s| s.heading().eq(heading))
-      .count() as u16
+      .filter(|s| s.heading() == heading)
+      .count() as u16;
+
+    info!("Heading \"{:}\" has {:} matches", heading, matches);
+
+    matches
   }
 
   pub fn get(&self, heading: &str, occurrence: u16) -> Option<&NoteSection> {
+    let section = self
+      .sections()
+      .iter()
+      .find(|s| s.heading() == heading && *s.occurrence() == occurrence);
+
+    info!("Found section: {:?}", section);
+
+    section
+  }
+
+  pub fn index(&self, section: &NoteSection) -> Option<u16> {
     self
       .sections()
       .iter()
-      .find(|s| s.heading() == heading && *s.occurrence() == occurrence)
+      .position(|s| s.eq(section))
+      .and_then(|i| Some(i as u16))
+  }
+
+  /// get the requested note section and it's subsections
+  pub fn get_full(&self, heading: &str, occurrence: u16) -> Option<Vec<&NoteSection>> {
+    let top = self.get(heading, occurrence)?;
+    let index = self.index(top)?;
+
+    debug!("top: {:?}", top);
+    debug!("index: {}", index);
+
+    Some(
+      self
+        .sections()
+        .iter()
+        .skip(index as usize)
+        .filter(|s| s.level() > top.level() || s.heading() == heading)
+        .collect::<Vec<_>>(),
+    )
   }
 }
