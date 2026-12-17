@@ -3,7 +3,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::core::note::Access;
+use crate::core::note::note::Access;
 
 pub struct NoteLock {
   file: File,

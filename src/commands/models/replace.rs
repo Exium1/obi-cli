@@ -1,4 +1,4 @@
-use clap::{ArgAction, ArgGroup, Args, Parser};
+use clap::{ArgAction, Args, Parser};
 use serde::Deserialize;
 
 use crate::{commands::models::args::{InputValue, NoteArgs, WriteOutputArgs, WriteSafetyArgs}, core::errors::ObiError, utils::file::read_stdin_content};

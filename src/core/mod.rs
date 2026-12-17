@@ -1,9 +1,4 @@
-pub mod content;
 pub mod errors;
 pub mod note;
-pub mod note_lock;
-pub mod note_outline;
-pub mod note_path;
-pub mod note_section;
 pub mod obsidian;
 pub mod output;

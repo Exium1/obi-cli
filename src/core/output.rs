@@ -5,7 +5,7 @@ use derive_new::new;
 use serde::Serialize;
 use serde_with::skip_serializing_none;
 
-use crate::commands::outline::OutlineSection;
+use crate::{commands::outline::OutlineSection, utils::line_range::LineRange};
 
 #[derive(Debug, Serialize)]
 
@@ -29,7 +29,7 @@ pub struct SuccessReadOutput<'a> {
   path: &'a String,
   hash: &'a String,
   content: &'a String, // Reference since we don't should clone large files
-  lines: &'a RangeInclusive<usize>,
+  lines: &'a LineRange,
   selected_lines: usize,
   outline: Option<OutlineOutput>,
 }

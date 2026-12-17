@@ -1,6 +1,4 @@
-use std::ops::RangeInclusive;
-
-use log::debug;
+use log::{debug, info};
 
 use crate::{
   cli::Runnable,
@@ -10,11 +8,10 @@ use crate::{
   },
   core::{
     errors::ObiError,
-    note::{Access, Note},
+    note::note::{Access, Note},
     obsidian,
     output::{Format, SuccessWriteOutput},
   },
-  utils::formatting::{diff_string, extract_section, hash_content, update_by_range},
 };
 
 impl SectionCommand {
@@ -40,12 +37,11 @@ impl SharedSectionCommand {
     let mut note = Note::new(self.note, Access::Write)?;
     note.expect_hash(self.safety.expected_hash.as_ref())?;
 
-    let content = self.content.parse(self.safety.allow_empty)?;
-    let text_old = note.content().text();
-    let heading = &self.heading;
+    let content_in = self.content.parse(self.safety.allow_empty)?;
 
     // Verify heading match count is valid
-    let matches = note.outline().matches(heading);
+    let heading = &self.heading;
+    let matches = note.content().outline().matches(heading);
 
     if matches == 0 {
       return Err(ObiError::AnchorNotFound());
@@ -57,84 +53,60 @@ impl SharedSectionCommand {
     }
 
     let occurrence = self.matching.occurrence.unwrap_or(1);
-    let source_section = note
-      .outline()
-      .get(&heading, occurrence)
+    let mut section_editor = note
+      .section_editor(&heading, occurrence)
       .ok_or(ObiError::HeadingNotFound(heading.clone()))?;
 
-    debug!("section content:\n{}", source_section.content().text());
+    match mode {
+      SectionMode::Append => section_editor.append(&content_in, self.inline)?,
+      SectionMode::Prepend => section_editor.prepend(&content_in, self.inline)?,
+      SectionMode::Replace => section_editor.replace(&content_in)?,
+    }
 
-    // let new_line = note.new_line();
-    // let new_section_content = match mode {
-    //   SectionMode::Append => {
-    //     if self.inline {
-    //       section_content + new_line + &content
-    //     } else {
-    //       section_content + new_line + &content
-    //     }
-    //   }
-    //   SectionMode::Prepend => content + new_line + &section_content,
-    //   SectionMode::Replace => content,
-    // };
+    let mut diff_output: Option<String> = None;
 
-    // let text_new = update_by_range(text_old, &new_section_content, &destination_range);
-    // let text_dry;
-    // let text_old = if self.safety.dry_run {
-    //   text_old
-    // } else {
-    //   text_dry = text_old.clone();
-    //   note.write(&text_new)?;
-    //   &text_dry
-    // };
+    if self.output.format.is_some() || self.safety.dry_run {
+      diff_output = Some(note.diff_string()?);
+    }
 
-    // // Create diff only if it will be displayed.
-    // if self.output.format.is_some() || self.safety.dry_run {
-    //   let diff_output = diff_string(&text_old, &text_new);
+    if !self.safety.dry_run {
+      note.write()?;
+    }
 
-    //   let hash_output = if self.safety.dry_run {
-    //     &hash_content(&text_new)
-    //   } else {
-    //     note.content().hash()
-    //   };
+    // Create diff only if it will be displayed.
+    if self.output.format.is_some() || self.safety.dry_run {
+      let hash_output = note.hash();
 
-    //   if let Some(f) = self.output.format {
-    //     let write_output = SuccessWriteOutput::new(
-    //       "ok".to_string(),
-    //       note.path().relative(),
-    //       &hash_output,
-    //       "section".to_string(),
-    //       self.safety.dry_run,
-    //       diff_output,
-    //     );
+      if let Some(f) = self.output.format {
+        let write_output = SuccessWriteOutput::new(
+          "ok".to_string(),
+          note.path().relative(),
+          &hash_output,
+          "section".to_string(),
+          self.safety.dry_run,
+          diff_output.unwrap(),
+        );
 
-    //     if let Some(output_formatted) = write_output.format_to(&f) {
-    //       println!("{:}", output_formatted);
-    //     } else {
-    //       return Err(ObiError::OutputFormatFailure(
-    //         format!("{:?}", f),
-    //         format!("{:?}", write_output),
-    //       ));
-    //     }
-    //   } else if self.safety.dry_run {
-    //     println!("{}", diff_output);
-    //   }
-    // }
+        if let Some(output_formatted) = write_output.format_to(&f) {
+          println!("{:}", output_formatted);
+        } else {
+          return Err(ObiError::OutputFormatFailure(
+            format!("{:?}", f),
+            format!("{:?}", write_output),
+          ));
+        }
+      } else if self.safety.dry_run {
+        println!("{}", diff_output.unwrap());
+      }
+    } else {
+      print!("{}", note.content().hash())
+    }
 
-    // // Open in tab or newtab if applicable
-    // if let Some(open_type) = self.output.open {
-    //   obsidian::open(open_type.eq(&OpenType::New), note.path().relative())?;
-    // }
+    // Open in tab or newtab if applicable
+    if let Some(open_type) = self.output.open {
+      obsidian::open(open_type.eq(&OpenType::New), note.path().relative())?;
+    }
 
     Ok(())
   }
-}
-
-fn combine() -> String {
-  // Trim all ending newlines: `section_content.trim_end_matches(new_line)`
-  // If prepend or append with no inline, add newline between
-  // Do not touch new content formatting (entirely up to user)
-  // Inline + replace doesn't do anything
-  // Section content is possible empty or only newline (end of file or nothing there)
-
-  "Yo".to_string()
 }

@@ -2,30 +2,25 @@ use std::collections::HashMap;
 
 use log::{debug, info};
 
-use crate::{
-  core::{
-    content::{Content, ContentBuilder},
-    note_section::{NoteSection, NoteSectionBuilder},
-  },
-  utils::formatting::new_line_type,
+use crate::core::note::{
+  note::NEWLINE,
+  note_section::{NoteSection, NoteSectionBuilder},
 };
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct NoteOutline {
   sections: Vec<NoteSection>,
 }
 
-impl From<&Content> for NoteOutline {
-  fn from(content: &Content) -> Self {
-    info!("Generating note outline from content");
+impl From<&String> for NoteOutline {
+  fn from(text: &String) -> Self {
+    info!("Generating note outline from text");
 
-    let text = content.text();
     let mut sections: Vec<NoteSectionBuilder> = Vec::new();
     let mut headings_count: HashMap<String, u16> = HashMap::new();
     let mut fenced = false;
 
-    let new_line = new_line_type(text);
-    let mut iter = text.split(&new_line).enumerate().peekable();
+    let mut iter = text.split(NEWLINE).enumerate().peekable();
 
     while let Some((idx, line)) = iter.next() {
       let i = idx + 1;
@@ -33,26 +28,16 @@ impl From<&Content> for NoteOutline {
       let hashes = trimmed.chars().take_while(|&c| c == '#').count();
       let is_heading = hashes > 0 && trimmed.chars().nth(hashes) == Some(' ');
 
-      // Account for no newline on last lines
-      let cond_new_line = match iter.peek().is_some() {
-        true => &new_line,
-        false => "",
-      };
-
       if trimmed.starts_with("```") {
         fenced = !fenced;
       } else if !fenced && !trimmed.starts_with('>') {
         if is_heading {
           *headings_count.entry(trimmed.to_string()).or_insert(0) += 1;
 
-          let mut content_builder = ContentBuilder::new();
-          content_builder.with_text(trimmed.to_string() + cond_new_line);
-          content_builder.with_line_range((i, i));
-
-          let mut section_builder = NoteSectionBuilder::new();
+          let mut section_builder = NoteSection::builder();
+          section_builder.with_line_range((i, i));
           section_builder.with_heading(trimmed.to_string());
           section_builder.with_level(hashes as u8);
-          section_builder.with_content(content_builder);
           section_builder.with_occurrence(*headings_count.get(trimmed).unwrap_or(&0));
 
           sections.push(section_builder);
@@ -62,22 +47,7 @@ impl From<&Content> for NoteOutline {
       }
 
       if let Some(prev) = sections.last_mut() {
-        prev.content().map(|c| {
-          c.text().map(|t| {
-            t.push_str(line);
-            t.push_str(cond_new_line)
-          })
-        });
-
-        prev.content().map(|c| {
-          c.line_range().map(|lr| {
-            *lr = (lr.0, i);
-          })
-        });
-
-        if cond_new_line.is_empty() {
-          prev.content().map(|c| c.with_last(true));
-        }
+        prev.line_range().map(|lr| *lr = (lr.0, i));
       }
     }
 

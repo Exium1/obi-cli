@@ -1,7 +1,4 @@
-use std::{
-  io::{self, IsTerminal},
-  ops::RangeInclusive,
-};
+use std::io::{self, IsTerminal};
 
 use log::debug;
 
@@ -10,24 +7,28 @@ use crate::{
   commands::models::read::ReadCommand,
   core::{
     errors::ObiError,
-    note::{Access, Note},
-    note_section::NoteSection,
+    note::{
+      note::{Access, NEWLINE, Note},
+      note_section::NoteSection,
+    },
     output::{Format, SuccessReadOutput},
   },
-  utils::formatting::{add_line_numbers, new_line_type, parse_line_range},
+  utils::{
+    formatting::{add_line_numbers, parse_line_range},
+    line_range::LineRange,
+  },
 };
 
 impl Runnable for ReadCommand {
   fn run(self) -> Result<(), ObiError> {
     let note = Note::new(self.note, Access::Read)?;
     let parsed_content: &String; // Your existing default
-    let line_range: &RangeInclusive<usize>;
+    let line_range: LineRange;
 
     let owned_section: String; // Holds ownership in the outer scope
-    let owned_lr: RangeInclusive<usize>; // Holds ownership in the outer scope
 
     if let Some(heading) = self.part.heading {
-      let matches = note.outline().matches(&heading);
+      let matches = note.content().outline().matches(&heading);
       let subsections = self.matching.subsections;
 
       if matches == 0 {
@@ -49,11 +50,13 @@ impl Runnable for ReadCommand {
 
       if subsections {
         sections = note
+          .content()
           .outline()
           .get_full(&heading, occurrence)
           .unwrap_or(vec![]);
       } else {
         sections = note
+          .content()
           .outline()
           .get(&heading, occurrence)
           .map_or(vec![], |s| vec![s])
@@ -61,20 +64,19 @@ impl Runnable for ReadCommand {
 
       let combined_text = sections
         .iter()
-        .map(|s| s.content().text_auto())
+        .map(|s| note.content().text_of(s))
         .collect::<Vec<_>>()
-        .join(&new_line_type(note.content().text()));
+        .join(NEWLINE);
 
+      line_range = *sections.last().unwrap().line_range();
       owned_section = combined_text;
       parsed_content = &owned_section;
-      line_range = sections.first().unwrap().content().line_range();
     } else if let Some(line) = self.part.line {
       // Calculate line range for `line` arg
       if let Some(lr) = parse_line_range(&line) {
         owned_section = note.content().get_lines(&lr)?;
         parsed_content = &owned_section;
-        owned_lr = lr;
-        line_range = &owned_lr;
+        line_range = lr;
       } else {
         return Err(ObiError::InvalidLine {
           input: line,
@@ -95,7 +97,7 @@ impl Runnable for ReadCommand {
         note.content().hash(),
         parsed_content,
         &line_range,
-        line_range.end() - line_range.start() + 1,
+        line_range.count(),
         None,
       );
 
@@ -108,7 +110,7 @@ impl Runnable for ReadCommand {
         ));
       }
     } else if self.output.numbered {
-      print!("{:}", add_line_numbers(&parsed_content, line_range.start()))
+      print!("{:}", add_line_numbers(&parsed_content, &line_range.start))
     } else {
       print!("{:}", &parsed_content);
     }

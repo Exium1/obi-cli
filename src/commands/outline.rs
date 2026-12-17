@@ -1,7 +1,6 @@
 use std::{
   cmp,
   io::{self, IsTerminal},
-  ops::RangeInclusive,
 };
 
 use log::debug;
@@ -12,21 +11,24 @@ use crate::{
   commands::models::outline::OutlineCommand,
   core::{
     errors::ObiError,
-    note::{Access, Note},
-    note_section::NoteSection,
+    note::{
+      note::{Access, NEWLINE, Note},
+      note_section::NoteSection,
+    },
     output::{Format, SuccessOutlineOutput},
   },
-  utils::formatting::new_line_type,
+  utils::line_range::LineRange,
 };
 
 impl Runnable for OutlineCommand {
   fn run(self) -> Result<(), ObiError> {
     let note = Note::new(self.note, Access::Read)?;
     let sections: Vec<OutlineSection> = note
+      .content()
       .outline()
       .sections()
       .into_iter()
-      .map(|s| OutlineSection::from(s, self.peek))
+      .map(|s| OutlineSection::from(&note, s, self.peek))
       .collect();
 
     if let Some(f) = self.format {
@@ -52,10 +54,7 @@ impl Runnable for OutlineCommand {
       for (i, section) in sections.iter().enumerate() {
         print!(
           "{0:<width$}\t({3}) [L{1}-{2}]",
-          section.heading,
-          section.line_range.start(),
-          section.line_range.end(),
-          section.occurrence
+          section.heading, section.line_range.start, section.line_range.end, section.occurrence
         );
 
         if let Some(peeked) = &section.peeked {
@@ -80,17 +79,17 @@ impl Runnable for OutlineCommand {
 #[derive(Debug, Serialize)]
 pub struct OutlineSection {
   heading: String,
-  peeked: Option<String>, // None means header has no follow text (next line is diff header or end of not)
+  peeked: Option<String>, // None means header has no follow text (next line is diff header or end of note)
   level: u8,
-  line_range: RangeInclusive<usize>, // First is line # of section heading
+  line_range: LineRange, // First is line # of section heading
   occurrence: u16,
 }
 
 impl OutlineSection {
-  fn from(section: &NoteSection, peek_count: u8) -> Self {
-    let text = section.content().text();
+  fn from(note: &Note, section: &NoteSection, peek_count: u8) -> Self {
+    let text = note.content().text_of(section);
     let heading = section.heading();
-    let new_line = new_line_type(text);
+    let new_line = NEWLINE;
     let mut peeked = None;
 
     if peek_count > 0 {
@@ -119,7 +118,7 @@ impl OutlineSection {
       heading: section.heading().clone(),
       peeked: peeked,
       level: section.level().clone(),
-      line_range: section.content().line_range().clone(),
+      line_range: *section.line_range(),
       occurrence: section.occurrence().clone(),
     }
   }

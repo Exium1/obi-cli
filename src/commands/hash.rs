@@ -5,7 +5,7 @@ use crate::{
   commands::models::hash::HashCommand,
   core::{
     errors::ObiError,
-    note::{Access, Note},
+    note::note::{Access, Note},
   },
 };
 

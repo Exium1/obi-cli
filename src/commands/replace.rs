@@ -3,7 +3,7 @@ use crate::{
   commands::models::{args::OpenType, replace::ReplaceCommand},
   core::{
     errors::ObiError,
-    note::{Access, Note},
+    note::note::{Access, Note},
     obsidian,
     output::{Format, SuccessWriteOutput},
   },
@@ -31,9 +31,13 @@ impl Runnable for ReplaceCommand {
       text_old
     } else {
       text_dry = text_old.clone();
-      note.write(&text_new)?;
+
+      note.content_editor().write(text_new)?;
+
       &text_dry
     };
+
+    let text_new = note.content().text();
 
     // Create diff only if it will be displayed.
     if self.output.format.is_some() || self.safety.dry_run {
