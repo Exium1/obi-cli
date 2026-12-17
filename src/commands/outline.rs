@@ -23,6 +23,7 @@ use crate::{
 impl Runnable for OutlineCommand {
   fn run(self) -> Result<(), ObiError> {
     let note = Note::new(self.note, Access::Read)?;
+
     let sections: Vec<OutlineSection> = note
       .content()
       .outline()
@@ -92,24 +93,18 @@ impl OutlineSection {
     let new_line = NEWLINE;
     let mut peeked = None;
 
+    debug!("text:\n{:}", text);
+
     if peek_count > 0 {
       if let Some(sub) = text.strip_prefix(heading) {
         if let Some(sub) = sub.strip_prefix(&new_line) {
-          if !sub.is_empty() {
-            let sub3 = if let Some(sub2) = sub.strip_suffix(&new_line) {
-              sub2
-            } else {
-              sub
-            };
-
-            peeked = Some(
-              sub3
-                .split(&new_line)
-                .take(peek_count as usize)
-                .collect::<Vec<_>>()
-                .join(&new_line),
-            );
-          }
+          peeked = Some(
+            sub
+              .split(&new_line)
+              .take(peek_count as usize)
+              .collect::<Vec<_>>()
+              .join(&new_line),
+          );
         }
       }
     }
